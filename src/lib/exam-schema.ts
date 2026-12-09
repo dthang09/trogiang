@@ -1,0 +1,110 @@
+import { z } from 'zod';
+
+export const QuestionTypeSchema = z.enum([
+  'mcq',
+  'true_false',
+  'short_answer',
+  'essay',
+]);
+
+export type QuestionType = z.infer<typeof QuestionTypeSchema>;
+
+export const SolveOptionsSchema = z.object({
+  grade: z.string().min(1),
+  studentLevel: z.enum(['very_weak', 'average', 'good']),
+  detailLevel: z.enum(['concise', 'detailed']),
+  includeFormulaSheet: z.boolean(),
+});
+
+export type SolveOptions = z.infer<typeof SolveOptionsSchema>;
+
+export const QuestionSolutionSchema = z.object({
+  number: z.string().min(1),
+  section: z.string().optional(),
+  type: QuestionTypeSchema,
+  summary: z.string(),
+  answer: z.string(),
+  steps: z.array(z.string()),
+  teachingTip: z.string(),
+  commonMistake: z.string().optional(),
+  casioTip: z.string().optional(),
+});
+
+export type QuestionSolution = z.infer<typeof QuestionSolutionSchema>;
+
+export const FormulaItemSchema = z.object({
+  title: z.string().min(1),
+  content: z.string(),
+  appliesTo: z.string().optional(),
+});
+
+export type FormulaItem = z.infer<typeof FormulaItemSchema>;
+
+export const StreamEventSchema = z.discriminatedUnion('event', [
+  z.object({
+    event: z.literal('meta'),
+    title: z.string(),
+    totalEstimated: z.number().int().nonnegative().optional(),
+  }),
+  z.object({
+    event: z.literal('question'),
+    data: QuestionSolutionSchema,
+  }),
+  z.object({
+    event: z.literal('formula'),
+    data: FormulaItemSchema,
+  }),
+  z.object({
+    event: z.literal('done'),
+    partial: z.boolean().optional(),
+  }),
+  z.object({
+    event: z.literal('error'),
+    code: z.enum(['RATE_LIMITED', 'INVALID_OUTPUT', 'SERVER_ERROR']),
+    message: z.string(),
+  }),
+]);
+
+export type StreamEvent = z.infer<typeof StreamEventSchema>;
+
+export interface ParsedNdjsonResult {
+  events: StreamEvent[];
+  remainder: string;
+  invalidLines: number;
+}
+
+/**
+ * Parses complete NDJSON lines from a streaming text buffer while keeping any
+ * incomplete trailing line in `remainder` and counting invalid lines.
+ */
+export function parseNdjsonLines(buffer: string): ParsedNdjsonResult {
+  const parts = buffer.split('\n');
+  const remainder = buffer.endsWith('\n') ? '' : (parts.pop() ?? '');
+  if (buffer.endsWith('\n')) {
+    parts.pop();
+  }
+
+  const events: StreamEvent[] = [];
+  let invalidLines = 0;
+
+  for (const rawLine of parts) {
+    const trimmed = rawLine.trim();
+    if (!trimmed || /^```/.test(trimmed)) {
+      continue;
+    }
+
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      const validated = StreamEventSchema.safeParse(parsed);
+      if (validated.success) {
+        events.push(validated.data);
+      } else {
+        invalidLines += 1;
+      }
+    } catch {
+      invalidLines += 1;
+    }
+  }
+
+  return { events, remainder, invalidLines };
+}
