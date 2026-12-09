@@ -9,7 +9,8 @@ export const GEMINI_TTS_VOICES = {
   male: 'Puck',
 };
 
-export const DEFAULT_GEMINI_TTS_MODEL = 'gemini-2.5-flash-preview-tts';
+export const DEFAULT_GEMINI_TTS_MODEL = 'gemini-3.8-flash-tts';
+export const FALLBACK_GEMINI_TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 
 /**
  * Wraps raw signed 16-bit little-endian PCM bytes in a standard 44-byte RIFF/WAVE header.
@@ -54,25 +55,10 @@ function parseSampleRate(mimeType) {
  * Returns `{ bytes, mimeType, ext }` on success, or `null` if unavailable / rate-limited
  * so callers can fall back cleanly without failing the video.
  */
-export async function synthesizeGeminiTts({
-  apiKey,
-  text,
-  voice = 'female',
-  model = process.env.GEMINI_TTS_MODEL || DEFAULT_GEMINI_TTS_MODEL,
-  signal,
-}) {
-  const trimmedKey = String(apiKey || '').trim();
-  const trimmedText = String(text || '').trim();
-  if (!trimmedKey || !trimmedText) return null;
-
-  const voiceName = GEMINI_TTS_VOICES[voice] || GEMINI_TTS_VOICES.female;
-  const prompt =
-    'Hãy đọc đoạn giảng bài Toán sau bằng giọng giáo viên tiếng Việt thật tự nhiên, ấm áp, thân thiện, có nhấn nhá rõ ràng vào từ khóa quan trọng và ngắt nghỉ nhẹ theo dấu câu như đang giảng trực tiếp cho học sinh. Chỉ đọc đúng nội dung bên dưới, không thêm lời mở đầu hay giải thích:\n\n' +
-    trimmedText;
-
+async function callSingleGeminiTts({ apiKey, prompt, voiceName, model, signal }) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model,
-  )}:generateContent?key=${encodeURIComponent(trimmedKey)}`;
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
   try {
     const res = await fetch(url, {
@@ -122,4 +108,40 @@ export async function synthesizeGeminiTts({
   } catch {
     return null;
   }
+}
+
+export async function synthesizeGeminiTts({
+  apiKey,
+  text,
+  voice = 'female',
+  model = process.env.GEMINI_TTS_MODEL || DEFAULT_GEMINI_TTS_MODEL,
+  signal,
+}) {
+  const trimmedKey = String(apiKey || '').trim();
+  const trimmedText = String(text || '').trim();
+  if (!trimmedKey || !trimmedText) return null;
+
+  const voiceName = GEMINI_TTS_VOICES[voice] || GEMINI_TTS_VOICES.female;
+  const prompt =
+    'Hãy đọc đoạn giảng bài Toán sau bằng giọng giáo viên tiếng Việt thật tự nhiên, ấm áp, thân thiện, có nhấn nhá rõ ràng vào từ khóa quan trọng và ngắt nghỉ nhẹ theo dấu câu như đang giảng trực tiếp cho học sinh. Chỉ đọc đúng nội dung bên dưới, không thêm lời mở đầu hay giải thích:\n\n' +
+    trimmedText;
+
+  const modelsToTry =
+    model === FALLBACK_GEMINI_TTS_MODEL
+      ? [model]
+      : [model, FALLBACK_GEMINI_TTS_MODEL];
+
+  for (const m of modelsToTry) {
+    if (signal?.aborted) return null;
+    const result = await callSingleGeminiTts({
+      apiKey: trimmedKey,
+      prompt,
+      voiceName,
+      model: m,
+      signal,
+    });
+    if (result) return result;
+  }
+
+  return null;
 }
