@@ -14,6 +14,35 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type { VideoScript, VideoSlide, VideoSlideKind } from '@/lib/video-schema';
+import { MathText } from '@/components/math-text';
+
+function formatLatexForCanvas(input: string): string {
+  return input
+    .replace(/\$\$/g, '')
+    .replace(/\$/g, '')
+    .replace(/\\lim_\{([^}]+)\}/g, 'lim($1)')
+    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '($1)/($2)')
+    .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
+    .replace(/\\to\b|\\rightarrow\b/g, '→')
+    .replace(/\\infty\b/g, '∞')
+    .replace(/\\cdot\b/g, '·')
+    .replace(/\\times\b/g, '×')
+    .replace(/\\le\b|\\leq\b/g, '≤')
+    .replace(/\\ge\b|\\geq\b/g, '≥')
+    .replace(/\\ne\b|\\neq\b/g, '≠')
+    .replace(/\\pm\b/g, '±')
+    .replace(/\\Delta\b/g, 'Δ')
+    .replace(/\\pi\b/g, 'π')
+    .replace(/\\alpha\b/g, 'α')
+    .replace(/\\beta\b/g, 'β')
+    .replace(/\\dots\b|\\ldots\b/g, '…')
+    .replace(/\^2\b/g, '²')
+    .replace(/\^3\b/g, '³')
+    .replace(/\\left|\\right/g, '')
+    .replace(/[{}]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 export interface QuickVideoPlayerProps {
   script: VideoScript;
@@ -261,7 +290,7 @@ function drawSlideCanvas(
   ctx.font = `800 38px ${FONT_FAMILY}`;
   ctx.fillStyle = '#ffffff';
   ctx.textBaseline = 'top';
-  const headingLines = wrapText(ctx, slide.heading, w - 112, 2);
+  const headingLines = wrapText(ctx, formatLatexForCanvas(slide.heading), w - 112, 2);
   let cursorY = 148;
   for (const line of headingLines) {
     ctx.fillText(line, 56, cursorY);
@@ -284,7 +313,7 @@ function drawSlideCanvas(
     const lineHeight = 32;
 
     for (const bullet of bullets) {
-      const lines = wrapText(ctx, bullet, bulletTextWidth, 2);
+      const lines = wrapText(ctx, formatLatexForCanvas(bullet), bulletTextWidth, 2);
       const cardHeight = Math.max(54, lines.length * lineHeight + 24);
       if (cursorY + cardHeight > bulletsMaxBottom) {
         break;
@@ -339,7 +368,7 @@ function drawSlideCanvas(
 
     ctx.font = `700 26px ${FONT_FAMILY}`;
     ctx.fillStyle = '#f0fdfa';
-    const formulaLines = wrapText(ctx, slide.mathFormula, w - 160, 1);
+    const formulaLines = wrapText(ctx, formatLatexForCanvas(slide.mathFormula), w - 160, 1);
     if (formulaLines[0]) {
       ctx.fillText(formulaLines[0], 80, formulaBoxY + 40);
     }
@@ -941,6 +970,21 @@ export function QuickVideoPlayer({ script, voice = 'female' }: QuickVideoPlayerP
           </div>
         ) : null}
       </div>
+
+      {/* Crisp KaTeX formula spotlight for active slide */}
+      {script.slides[safeIndex]?.mathFormula?.trim() ? (
+        <div className="rounded-xl border border-accent-border bg-accent-soft px-4 py-2.5 text-sm text-foreground">
+          <span className="mr-2 text-[11px] font-bold uppercase tracking-wider text-accent-text">
+            Công thức chuẩn:
+          </span>
+          <MathText
+            text={(() => {
+              const raw = script.slides[safeIndex]!.mathFormula!.trim();
+              return raw.includes('$') ? raw : `$${raw}$`;
+            })()}
+          />
+        </div>
+      ) : null}
 
       {/* Controls bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-3.5">

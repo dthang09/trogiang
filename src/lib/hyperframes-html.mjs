@@ -125,7 +125,7 @@ export function buildCinematicHyperFramesHtml(script, opts) {
             <div class="formula-accent-bar"></div>
             <div class="formula-inner">
               <div class="formula-eyebrow">${slide.kind === 'tip' ? 'MẸO GHI NHỚ / CASIO' : 'CÔNG THỨC TRỌNG TÂM'}</div>
-              <div class="formula-expr">${escapeHtml(slide.mathFormula)}</div>
+              <div class="formula-expr" data-latex="${escapeHtml(slide.mathFormula)}">${escapeHtml(slide.mathFormula)}</div>
             </div>
           </div>`
         : '';
@@ -547,6 +547,20 @@ export function buildCinematicHyperFramesHtml(script, opts) {
       word-break: break-word;
     }
 
+    .formula-expr .katex-display {
+      margin: 0;
+      text-align: left;
+    }
+
+    .formula-expr .katex {
+      font-size: 1.12em;
+      color: #f0fdfa;
+    }
+
+    .step-copy .katex, .scene-heading .katex {
+      color: #99f6e4;
+    }
+
     /* Kinetic phrase-by-phrase caption dock */
     .caption-dock {
       display: flex;
@@ -652,7 +666,20 @@ export function buildCinematicHyperFramesHtml(script, opts) {
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/contrib/auto-render.min.js"></script>
   <script>
     (function () {
-      // Render any inline/display LaTeX cleanly via KaTeX before building timeline
+      // 1) Render every .formula-expr directly via katex.render in displayMode (works with or without $...$)
+      if (typeof katex !== 'undefined' && typeof katex.render === 'function') {
+        var formulaNodes = document.querySelectorAll('.formula-expr[data-latex]');
+        formulaNodes.forEach(function (el) {
+          var raw = (el.getAttribute('data-latex') || '').trim();
+          if (!raw) return;
+          var cleaned = raw.replace(/^\$\$|\$\$$/g, '').replace(/^\$|\$$/g, '').trim();
+          try {
+            katex.render(cleaned, el, { displayMode: true, throwOnError: false, strict: false });
+          } catch (e) {}
+        });
+      }
+
+      // 2) Render inline/display LaTeX inside headings and bullets via KaTeX auto-render
       if (typeof renderMathInElement === 'function') {
         try {
           renderMathInElement(document.getElementById('root'), {
