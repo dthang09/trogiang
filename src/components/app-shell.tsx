@@ -6,13 +6,13 @@ import {
   BarChart3,
   ClipboardList,
   FileText,
-  GraduationCap,
   Home,
   ListChecks,
   Menu,
   Video,
   X,
 } from 'lucide-react';
+import { BrandLogo } from '@/components/brand-logo';
 
 export interface AppShellProps {
   children: React.ReactNode;
@@ -90,12 +90,10 @@ export function AppShell({ children, activeTool }: AppShellProps) {
             onClick={() => setMobileOpen(false)}
             className="flex items-center gap-2.5 text-foreground transition-colors hover:text-accent-text"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-accent-border bg-accent-soft text-accent-text">
-              <GraduationCap className="h-5 w-5" aria-hidden />
-            </span>
+            <BrandLogo className="h-9 w-9 shrink-0 rounded-lg shadow-xs" />
             <div className="leading-tight">
               <span className="block text-sm font-semibold tracking-tight">
-                Trợ Giảng AI
+                AssistHL
               </span>
               <span className="block text-xs text-muted">Hỗ trợ dạy Toán</span>
             </div>
@@ -180,13 +178,6 @@ export function AppShell({ children, activeTool }: AppShellProps) {
           </div>
         </nav>
       </div>
-
-      <div className="border-t border-border px-3 pt-4 text-xs text-muted">
-        <p className="font-medium text-foreground">Phiên bản Đợt 3</p>
-        <p className="mt-0.5">
-          Giải đề, video, gợi ý, luyện tập &amp; sửa lỗi HS
-        </p>
-      </div>
     </div>
   );
 
@@ -195,11 +186,9 @@ export function AppShell({ children, activeTool }: AppShellProps) {
       {/* Mobile top bar */}
       <header className="no-print sticky top-0 z-30 flex items-center justify-between border-b border-border bg-surface px-4 py-3 lg:hidden">
         <Link href="/" className="flex items-center gap-2 text-foreground">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-accent-border bg-accent-soft text-accent-text">
-            <GraduationCap className="h-4 w-4" aria-hidden />
-          </span>
+          <BrandLogo className="h-8 w-8 shrink-0 rounded-lg shadow-xs" />
           <span className="text-sm font-semibold tracking-tight">
-            Trợ Giảng AI
+            AssistHL
           </span>
         </Link>
 

@@ -1,7 +1,8 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-import { AlertCircle, KeyRound, Lock } from 'lucide-react';
+import { AlertCircle, KeyRound } from 'lucide-react';
+import { BrandLogo } from '@/components/brand-logo';
 
 interface AuthStatus {
   unlocked: boolean;
@@ -151,12 +152,10 @@ export function AccessGate({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen items-center justify-center bg-bg px-4">
       <div className="w-full max-w-md rounded-xl border border-border bg-surface p-6 shadow-xs sm:p-7">
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-accent-border bg-accent-soft text-accent-text">
-            <Lock className="h-5 w-5" aria-hidden />
-          </span>
+          <BrandLogo className="h-10 w-10 shrink-0 rounded-lg shadow-xs" />
           <div>
             <h1 className="text-base font-semibold tracking-tight text-foreground">
-              Trợ Giảng AI — Nhập mã truy cập chung
+              AssistHL — Nhập mã truy cập chung
             </h1>
             <p className="mt-0.5 text-xs text-muted">
               Nhập mã truy cập do giáo viên cung cấp để mở công cụ.

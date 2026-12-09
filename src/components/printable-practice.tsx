@@ -62,7 +62,7 @@ export function PrintablePractice({ sheet, grade }: PrintablePracticeProps) {
             <p>Lớp: ..................... Ngày: ....../....../20......</p>
           </div>
           <p className="mt-2 text-[11px] italic text-slate-600">
-            Bản nháp AI — vui lòng kiểm tra lại trước khi phát cho học sinh.
+            Bản nháp tự động — vui lòng kiểm tra lại trước khi phát cho học sinh.
           </p>
         </header>
 
@@ -160,7 +160,7 @@ export function PrintablePractice({ sheet, grade }: PrintablePracticeProps) {
             {gradeLabel} · Chủ đề: <MathText text={sheet.topic} />
           </p>
           <p className="mt-1.5 text-[11px] italic text-slate-600">
-            Bản nháp AI — vui lòng kiểm tra lại trước khi phát cho học sinh.
+            Bản nháp tự động — vui lòng kiểm tra lại trước khi phát cho học sinh.
           </p>
         </header>
 

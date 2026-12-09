@@ -50,8 +50,8 @@ const DETAIL_LEVEL_OPTIONS: Array<{
 ];
 
 const MODEL_OPTIONS: Array<{ value: ModelChoice; label: string }> = [
-  { value: 'fast', label: 'Nhanh — gemini-3.1-flash-lite' },
-  { value: 'alt', label: 'Thay thế — gemini-4-hydrogen' },
+  { value: 'fast', label: 'Nhanh' },
+  { value: 'alt', label: 'Chuyên sâu' },
 ];
 
 function formatFileSize(bytes: number): string {
@@ -360,7 +360,7 @@ export function ExamUploader({
               htmlFor="exam-model-choice"
               className="block text-xs font-medium text-foreground"
             >
-              Model AI
+              Chế độ xử lý
             </label>
             <select
               id="exam-model-choice"

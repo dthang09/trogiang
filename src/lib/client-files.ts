@@ -220,7 +220,7 @@ async function renderPdfPagesToImages(
 
     const warning =
       pdfDocument.numPages > MAX_PDF_PREVIEW_PAGES
-        ? `Bản xem trước in chỉ hiển thị ${MAX_PDF_PREVIEW_PAGES}/${pdfDocument.numPages} trang đầu của tệp PDF (AI vẫn giải toàn bộ đề).`
+        ? `Bản xem trước in chỉ hiển thị ${MAX_PDF_PREVIEW_PAGES}/${pdfDocument.numPages} trang đầu của tệp PDF (hệ thống vẫn giải toàn bộ đề).`
         : undefined;
 
     return { previews, warning };
@@ -228,7 +228,7 @@ async function renderPdfPagesToImages(
     return {
       previews: [],
       warning:
-        'Không thể tạo ảnh xem trước cho tệp PDF này. AI vẫn giải đề bình thường, nhưng bản in A4 sẽ không kèm ảnh đề gốc.',
+        'Không thể tạo ảnh xem trước cho tệp PDF này. Hệ thống vẫn giải đề bình thường, nhưng bản in A4 sẽ không kèm ảnh đề gốc.',
     };
   } finally {
     try {

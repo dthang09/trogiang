@@ -12,7 +12,7 @@ const beVietnamPro = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  title: 'Trợ Giảng AI — Công cụ hỗ trợ dạy Toán',
+  title: 'AssistHL — Công cụ hỗ trợ dạy Toán',
   description:
     'Nền tảng trợ giảng Toán học hỗ trợ giải đề thi PDF chi tiết, trình bày công thức chuẩn và in ấn A4.',
 };

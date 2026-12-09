@@ -286,7 +286,7 @@ export function SolutionViewer({
       {/* Permanent AI draft banner */}
       <div className="flex items-start gap-2.5 rounded-xl border border-border bg-surface-muted px-4 py-3 text-xs leading-relaxed text-foreground">
         <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent-text" aria-hidden />
-        <p>Bản nháp AI — vui lòng kiểm tra lại trước khi phát cho học sinh.</p>
+        <p>Bản nháp tự động — vui lòng kiểm tra lại trước khi phát cho học sinh.</p>
       </div>
 
       {/* Error banner */}
@@ -303,9 +303,9 @@ export function SolutionViewer({
             <div className="space-y-2">
               <p className="font-semibold">
                 {error.code === 'RATE_LIMITED'
-                  ? 'API Gemini tạm chạm giới hạn tốc độ (429)'
+                  ? 'Hệ thống đang tạm chạm giới hạn tốc độ (429)'
                   : error.code === 'INVALID_OUTPUT'
-                    ? 'Định dạng phản hồi AI chưa hợp lệ'
+                    ? 'Định dạng phản hồi chưa hợp lệ'
                     : 'Đã xảy ra lỗi khi giải đề'}
               </p>
               <p className="text-xs leading-relaxed">{error.message}</p>
@@ -316,7 +316,7 @@ export function SolutionViewer({
                   className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-900 transition-colors hover:bg-red-100 dark:border-red-800 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900/50"
                 >
                   <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-                  <span>Chuyển sang model còn lại</span>
+                  <span>Đổi sang chế độ xử lý còn lại</span>
                 </button>
               ) : null}
             </div>
@@ -335,7 +335,7 @@ export function SolutionViewer({
             aria-hidden
           />
           <p>
-            Kết quả có thể chưa đầy đủ do phản hồi AI bị gián đoạn hoặc có dòng
+            Kết quả có thể chưa đầy đủ do kết nối bị gián đoạn hoặc có dòng
             không hợp lệ. Bạn vẫn có thể chỉnh sửa và xuất PDF các câu đã nhận.
           </p>
         </div>

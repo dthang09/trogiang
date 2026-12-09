@@ -74,7 +74,7 @@ function buildHyperFramesReadme(script: VideoScript): string {
   return [
     `# ${script.title}`,
     '',
-    'Project HyperFrames được xuất từ **Trợ Giảng AI**.',
+    'Project HyperFrames được xuất từ **AssistHL**.',
     '',
     '## Cách render ra video `.mp4` trên máy cá nhân',
     '',
@@ -501,7 +501,7 @@ export default function VideoPage() {
                 aria-hidden
               />
               <p>
-                Bản nháp AI — vui lòng kiểm tra lại trước khi phát cho học sinh.
+                Bản nháp tự động — vui lòng kiểm tra lại trước khi phát cho học sinh.
               </p>
             </div>
 
@@ -519,9 +519,9 @@ export default function VideoPage() {
                   <div className="space-y-2">
                     <p className="font-semibold">
                       {error.code === 'RATE_LIMITED'
-                        ? 'API Gemini tạm chạm giới hạn tốc độ (429)'
+                        ? 'Hệ thống đang tạm chạm giới hạn tốc độ (429)'
                         : error.code === 'INVALID_OUTPUT'
-                          ? 'Định dạng phản hồi AI chưa hợp lệ'
+                          ? 'Định dạng phản hồi chưa hợp lệ'
                           : 'Đã xảy ra lỗi khi tạo kịch bản video'}
                     </p>
                     <p className="text-xs leading-relaxed">{error.message}</p>
@@ -532,7 +532,7 @@ export default function VideoPage() {
                         className="inline-flex items-center gap-1.5 rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-900 transition-colors hover:bg-red-100 dark:border-red-800 dark:bg-red-950 dark:text-red-100 dark:hover:bg-red-900/50"
                       >
                         <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-                        <span>Chuyển sang model còn lại</span>
+                        <span>Đổi sang chế độ xử lý còn lại</span>
                       </button>
                     ) : null}
                   </div>
@@ -651,8 +651,7 @@ export default function VideoPage() {
                         </h3>
                         <p className="mt-1 text-xs leading-relaxed text-muted">
                           HyperFrames kết xuất từng khung hình 1920×1080 kèm hiệu
-                          ứng chuyển cảnh, KaTeX và giọng đọc tiếng Việt cảm xúc
-                          (Gemini Native TTS, tự fallback Edge TTS) thành tệp{' '}
+                          ứng chuyển cảnh, công thức chuẩn và giọng đọc tiếng Việt truyền cảm thành tệp{' '}
                           <code>.mp4</code>. Bạn có thể render tự động trên
                           GitHub Actions hoặc tải gói project <code>.zip</code>{' '}
                           để tự render trên máy.
@@ -664,7 +663,7 @@ export default function VideoPage() {
                             htmlFor="hf-voice-select"
                             className="block text-xs font-medium text-foreground"
                           >
-                            Giọng đọc tiếng Việt (Gemini Native TTS)
+                            Giọng đọc tiếng Việt
                           </label>
                           <select
                             id="hf-voice-select"
@@ -676,10 +675,10 @@ export default function VideoPage() {
                             className="mt-1.5 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none disabled:opacity-60"
                           >
                             <option value="female">
-                              Nữ — Ấm áp, truyền cảm (Gemini Kore)
+                              Nữ — Ấm áp, truyền cảm
                             </option>
                             <option value="male">
-                              Nam — Thân thiện, rõ ràng (Gemini Puck)
+                              Nam — Thân thiện, rõ ràng
                             </option>
                           </select>
                         </div>

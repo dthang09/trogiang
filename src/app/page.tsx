@@ -70,7 +70,7 @@ export default function HomePage() {
             Bộ công cụ hỗ trợ dạy Toán
           </p>
           <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Trợ Giảng AI
+            AssistHL
           </h1>
           <p className="text-sm leading-relaxed text-muted sm:text-base">
             Không gian làm việc gọn nhẹ giúp giáo viên Toán biên soạn lời giải

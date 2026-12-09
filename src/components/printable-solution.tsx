@@ -63,7 +63,7 @@ export function PrintableSolution({
       <section className={previewImages.length > 0 ? 'print-page-break' : ''}>
         <header className="mb-5 border-b-2 border-slate-800 pb-3">
           <p className="text-xs font-bold uppercase tracking-wider text-teal-800">
-            ĐÁP ÁN &amp; HƯỚNG DẪN GIẢNG — TRỢ GIẢNG AI
+            ĐÁP ÁN &amp; HƯỚNG DẪN GIẢNG — ASSISTHL
           </p>
           <h1 className="mt-1 text-lg font-bold text-slate-900">
             {title || 'Lời giải đề thi Toán'}
@@ -74,7 +74,7 @@ export function PrintableSolution({
             <span>Số câu: {questions.length}</span>
           </div>
           <p className="mt-1.5 text-[11px] italic text-slate-600">
-            Bản nháp AI — vui lòng kiểm tra lại trước khi phát cho học sinh.
+            Bản nháp tự động — vui lòng kiểm tra lại trước khi phát cho học sinh.
           </p>
         </header>
 

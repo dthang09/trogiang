@@ -238,7 +238,7 @@ function drawSlideCanvas(
   ctx.textAlign = 'left';
   ctx.fillStyle = '#f8fafc';
   ctx.font = `700 18px ${FONT_FAMILY}`;
-  const brandLabel = `Trợ Giảng AI · ${formatGradeLabel(script.grade)}`;
+  const brandLabel = `AssistHL · ${formatGradeLabel(script.grade)}`;
   ctx.fillText(brandLabel, 84, 37);
 
   // Right side: slide counter badge
@@ -1119,7 +1119,7 @@ export function QuickVideoPlayer({ script, voice = 'female' }: QuickVideoPlayerP
         <p className="text-xs leading-relaxed text-muted">
           Ghi <code>.webm</code> trên trình duyệt xuất phần hình ảnh slide mượt
           mà ngay lập tức; để có tệp <code>.mp4</code> kèm giọng đọc tiếng Việt
-          chuẩn phòng thu (Edge TTS), hãy dùng tab{' '}
+          chuẩn phòng thu, hãy dùng tab{' '}
           <strong className="font-medium text-foreground">
             Chế độ HyperFrames (.mp4 / .zip)
           </strong>

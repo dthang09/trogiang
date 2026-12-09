@@ -53,7 +53,7 @@ export function classifyGeminiError(err: unknown): ClassifiedGeminiError {
     return {
       code: 'RATE_LIMITED',
       message:
-        'API Gemini miễn phí đang chạm giới hạn tốc độ (429). Vui lòng đợi vài giây rồi thử lại hoặc chuyển sang model còn lại.',
+        'Hệ thống đang chạm giới hạn tốc độ (429). Vui lòng đợi vài giây rồi thử lại hoặc đổi chế độ xử lý.',
     };
   }
 
@@ -61,7 +61,7 @@ export function classifyGeminiError(err: unknown): ClassifiedGeminiError {
     return {
       code: 'RATE_LIMITED',
       message:
-        'Máy chủ Gemini đang quá tải tạm thời (503 ServiceUnavailable). Vui lòng thử lại sau vài giây hoặc chuyển sang model còn lại.',
+        'Máy chủ xử lý đang quá tải tạm thời (503). Vui lòng thử lại sau vài giây hoặc đổi chế độ xử lý.',
     };
   }
 
@@ -69,7 +69,7 @@ export function classifyGeminiError(err: unknown): ClassifiedGeminiError {
     return {
       code: 'SERVER_ERROR',
       message:
-        'Không tìm thấy model Gemini đã cấu hình (404). Vui lòng kiểm tra lại GEMINI_MODEL_FAST / GEMINI_MODEL_ALT trên Vercel.',
+        'Không tìm thấy cấu hình xử lý (404). Vui lòng kiểm tra lại biến môi trường trên máy chủ.',
     };
   }
 
@@ -77,13 +77,13 @@ export function classifyGeminiError(err: unknown): ClassifiedGeminiError {
     return {
       code: 'SERVER_ERROR',
       message:
-        'API key Gemini không hợp lệ hoặc không đủ quyền (401/403). Vui lòng kiểm tra lại GEMINI_API_KEY trên Vercel.',
+        'Khóa kết nối máy chủ không hợp lệ hoặc bị từ chối quyền (401/403).',
     };
   }
 
   return {
     code: 'SERVER_ERROR',
-    message: 'Không thể kết nối hoặc xử lý phản hồi từ Gemini. Vui lòng thử lại.',
+    message: 'Không thể kết nối hoặc xử lý phản hồi từ máy chủ. Vui lòng thử lại.',
   };
 }
 

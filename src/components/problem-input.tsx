@@ -57,8 +57,8 @@ const STUDENT_LEVEL_OPTIONS: ReadonlyArray<{
 ];
 
 const MODEL_OPTIONS: ReadonlyArray<{ value: ModelChoice; label: string }> = [
-  { value: 'fast', label: 'Nhanh — gemini-3.1-flash-lite' },
-  { value: 'alt', label: 'Thay thế — gemini-4-hydrogen' },
+  { value: 'fast', label: 'Nhanh' },
+  { value: 'alt', label: 'Chuyên sâu' },
 ];
 
 function formatFileSize(bytes: number): string {
@@ -443,7 +443,7 @@ export function ProblemInput({
             htmlFor="tool-model-choice"
             className="block text-xs font-medium text-foreground"
           >
-            Model AI
+            Chế độ xử lý
           </label>
           <select
             id="tool-model-choice"
