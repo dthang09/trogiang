@@ -1,6 +1,6 @@
 import { requireAccess } from '@/lib/auth';
 import { runGeminiJsonTool } from '@/lib/gemini-json';
-import { HintLadderSchema, validateToolInput } from '@/lib/phase2-schemas';
+import { HintCollectionSchema, validateToolInput } from '@/lib/phase2-schemas';
 import { buildHintLadderPrompt } from '@/lib/prompts/phase2-tools';
 
 export const maxDuration = 300;
@@ -45,7 +45,7 @@ export async function POST(req: Request): Promise<Response> {
     systemInstruction,
     userPrompt,
     files,
-    schema: HintLadderSchema,
+    schema: HintCollectionSchema,
     signal: req.signal,
   });
 

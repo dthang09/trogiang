@@ -3,6 +3,7 @@ import * as geminiModule from '@/lib/gemini';
 import { runGeminiJsonTool } from '@/lib/gemini-json';
 import {
   ErrorAnalysisSchema,
+  HintCollectionSchema,
   HintLadderSchema,
   PracticeSheetSchema,
   parseGeminiJson,
@@ -373,6 +374,42 @@ describe('runGeminiJsonTool', () => {
     if (!res.ok) {
       expect(res.status).toBe(503);
       expect(res.code).toBe('SERVER_ERROR');
+    }
+  });
+
+  it('normalizes both single HintLadder and multi-question exam HintCollection', () => {
+    const multi = HintCollectionSchema.safeParse({
+      examTitle: 'Đề cuối kỳ Toán 11',
+      items: [
+        {
+          number: 'Câu 1',
+          problemSummary: 'Tìm giới hạn',
+          hints: [{ level: 1, title: 'Nhận dạng', hint: 'Chia cho $n^2$' }],
+          finalSolution: { answer: '4', steps: ['Chia tử mẫu cho $n^2$'] },
+        },
+        {
+          number: 'Câu 2',
+          problemSummary: 'Cấp số cộng',
+          hints: [{ level: 1, title: 'Công thức', hint: 'Dùng $u_n = u_1 + (n-1)d$' }],
+          finalSolution: { answer: '29', steps: ['$u_8 = 4 + 5\\cdot 5 = 29$'] },
+        },
+      ],
+    });
+    expect(multi.success).toBe(true);
+    if (multi.success) {
+      expect(multi.data.items).toHaveLength(2);
+      expect(multi.data.items[1]?.number).toBe('Câu 2');
+    }
+
+    const single = HintCollectionSchema.safeParse({
+      problemSummary: 'Bài lẻ',
+      hints: [{ level: 1, title: 'Bước 1', hint: 'Thay số' }],
+      finalSolution: { answer: '9', steps: ['Thay $x=2$'] },
+    });
+    expect(single.success).toBe(true);
+    if (single.success) {
+      expect(single.data.items).toHaveLength(1);
+      expect(single.data.items[0]?.number).toBe('Câu 1');
     }
   });
 });

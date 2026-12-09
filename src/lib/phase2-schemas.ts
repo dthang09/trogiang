@@ -27,6 +27,38 @@ export const HintLadderSchema = z.object({
 
 export type HintLadder = z.infer<typeof HintLadderSchema>;
 
+export const HintQuestionItemSchema = HintLadderSchema.extend({
+  number: z.string().min(1),
+});
+
+export type HintQuestionItem = z.infer<typeof HintQuestionItemSchema>;
+
+const HintMultiRawSchema = z.object({
+  examTitle: nullableString(),
+  items: z.array(HintQuestionItemSchema).min(1),
+});
+
+/**
+ * Accepts either a multi-question exam hint collection (`{ examTitle, items[] }`)
+ * or a single-problem `HintLadder` and normalizes both to `{ examTitle, items }`.
+ */
+export const HintCollectionSchema = z
+  .union([HintMultiRawSchema, HintLadderSchema])
+  .transform((val) => {
+    if ('items' in val) {
+      return {
+        examTitle: val.examTitle,
+        items: val.items,
+      };
+    }
+    return {
+      examTitle: undefined,
+      items: [{ number: 'Câu 1', ...val }],
+    };
+  });
+
+export type HintCollection = z.infer<typeof HintCollectionSchema>;
+
 export const WorkedExampleSchema = z.object({
   problem: z.string().min(1),
   steps: z.array(z.string()),

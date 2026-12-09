@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Eye,
   EyeOff,
@@ -23,20 +25,35 @@ import {
   type ProblemInputSubmitData,
 } from '@/components/problem-input';
 import type { ModelChoice } from '@/lib/gemini';
-import type { HintLadder } from '@/lib/phase2-schemas';
+import type { HintCollection, HintLadder } from '@/lib/phase2-schemas';
 
 interface ToolErrorState {
   code: 'RATE_LIMITED' | 'INVALID_OUTPUT' | 'SERVER_ERROR';
   message: string;
 }
 
+interface QuestionProgress {
+  revealedCount: number;
+  showSolution: boolean;
+}
+
+function normalizeHintsResponse(raw: HintCollection | HintLadder): HintCollection {
+  if ('items' in raw && Array.isArray(raw.items)) {
+    return raw;
+  }
+  return {
+    examTitle: undefined,
+    items: [{ number: 'Câu 1', ...(raw as HintLadder) }],
+  };
+}
+
 export default function HintsPage() {
   const [modelChoice, setModelChoice] = useState<ModelChoice>('fast');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<ToolErrorState | null>(null);
-  const [ladder, setLadder] = useState<HintLadder | null>(null);
-  const [revealedCount, setRevealedCount] = useState(1);
-  const [showSolution, setShowSolution] = useState(false);
+  const [collection, setCollection] = useState<HintCollection | null>(null);
+  const [selectedIdx, setSelectedIdx] = useState(0);
+  const [progressByIdx, setProgressByIdx] = useState<Record<number, QuestionProgress>>({});
 
   const abortRef = useRef<AbortController | null>(null);
 
@@ -45,6 +62,30 @@ export default function HintsPage() {
       abortRef.current?.abort();
     };
   }, []);
+
+  const items = collection?.items ?? [];
+  const activeIdx = Math.min(selectedIdx, Math.max(0, items.length - 1));
+  const ladder = items[activeIdx] ?? null;
+  const activeProgress = progressByIdx[activeIdx] ?? {
+    revealedCount: 1,
+    showSolution: false,
+  };
+  const revealedCount = activeProgress.revealedCount;
+  const showSolution = activeProgress.showSolution;
+
+  const setActiveProgress = (updater: (prev: QuestionProgress) => QuestionProgress) => {
+    setProgressByIdx((map) => {
+      const current = map[activeIdx] ?? { revealedCount: 1, showSolution: false };
+      return { ...map, [activeIdx]: updater(current) };
+    });
+  };
+
+  const setShowSolution = (next: boolean | ((prev: boolean) => boolean)) => {
+    setActiveProgress((prev) => ({
+      ...prev,
+      showSolution: typeof next === 'function' ? next(prev.showSolution) : next,
+    }));
+  };
 
   const orderedHints = useMemo(() => {
     if (!ladder) return [];
@@ -60,9 +101,9 @@ export default function HintsPage() {
 
     setIsLoading(true);
     setError(null);
-    setLadder(null);
-    setRevealedCount(1);
-    setShowSolution(false);
+    setCollection(null);
+    setSelectedIdx(0);
+    setProgressByIdx({});
 
     try {
       const response = await fetch('/api/hints', {
@@ -114,12 +155,13 @@ export default function HintsPage() {
         return;
       }
 
-      const result = (await response.json()) as HintLadder;
+      const rawResult = (await response.json()) as HintCollection | HintLadder;
       if (abortRef.current !== controller) return;
 
-      setLadder(result);
-      setRevealedCount(1);
-      setShowSolution(false);
+      const normalized = normalizeHintsResponse(rawResult);
+      setCollection(normalized);
+      setSelectedIdx(0);
+      setProgressByIdx({});
     } catch (err) {
       if (abortRef.current !== controller) return;
       if (err instanceof Error && err.name === 'AbortError') return;
@@ -141,15 +183,18 @@ export default function HintsPage() {
   };
 
   const handleRevealNext = () => {
-    setRevealedCount((prev) => Math.min(prev + 1, totalHints));
+    setActiveProgress((prev) => ({
+      ...prev,
+      revealedCount: Math.min(prev.revealedCount + 1, totalHints),
+    }));
   };
 
   const handleRevealAll = () => {
-    setRevealedCount(totalHints);
+    setActiveProgress((prev) => ({ ...prev, revealedCount: totalHints }));
   };
 
   const handleResetReveal = () => {
-    setRevealedCount(1);
+    setActiveProgress((prev) => ({ ...prev, revealedCount: 1 }));
   };
 
   const nextStepNumber = Math.min(revealedCount + 1, totalHints);
@@ -163,8 +208,8 @@ export default function HintsPage() {
             Gợi ý từng bước (Thang gợi ý)
           </h1>
           <p className="mt-1 text-sm text-muted">
-            Tạo chuỗi gợi ý tăng dần mức độ cụ thể để dẫn dắt học sinh tự tìm
-            ra lời giải mà không làm lộ đáp án quá sớm.
+            Tải lên cả đề PDF/ảnh chụp hoặc nhập 1 bài toán, chọn từng câu để mở
+            gợi ý từng nấc dẫn dắt học sinh tự tìm lời giải.
           </p>
         </header>
 
@@ -275,10 +320,84 @@ export default function HintsPage() {
             {/* Progressive Hint Ladder Result */}
             {ladder && !isLoading ? (
               <div className="space-y-4">
+                {/* Multi-question exam selector */}
+                {items.length > 1 ? (
+                  <section
+                    aria-label="Chọn câu hỏi trong đề"
+                    className="rounded-xl border border-border bg-surface p-4 shadow-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-accent-text">
+                          {collection?.examTitle || `Danh sách câu hỏi (${items.length} câu)`}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted">
+                          Chọn từng câu để mở thang gợi ý riêng ({items.length} câu)
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={activeIdx <= 0}
+                          onClick={() => setSelectedIdx((i) => Math.max(0, i - 1))}
+                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
+                          <span>Câu trước</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={activeIdx >= items.length - 1}
+                          onClick={() =>
+                            setSelectedIdx((i) => Math.min(items.length - 1, i + 1))
+                          }
+                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45"
+                        >
+                          <span>Câu sau</span>
+                          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {items.map((item, idx) => {
+                        const isSelected = idx === activeIdx;
+                        const prog = progressByIdx[idx];
+                        const hasOpened = Boolean(
+                          prog && (prog.revealedCount > 1 || prog.showSolution),
+                        );
+                        return (
+                          <button
+                            key={`${item.number}-${idx}`}
+                            type="button"
+                            onClick={() => setSelectedIdx(idx)}
+                            aria-current={isSelected ? 'true' : undefined}
+                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                              isSelected
+                                ? 'border-accent bg-accent-soft text-accent-text shadow-xs'
+                                : 'border-border bg-surface-muted/60 text-foreground hover:border-accent/60 hover:bg-surface-muted'
+                            }`}
+                          >
+                            <span>{item.number}</span>
+                            {hasOpened ? (
+                              <span
+                                className="h-1.5 w-1.5 rounded-full bg-teal-500"
+                                aria-hidden
+                              />
+                            ) : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </section>
+                ) : null}
+
                 {/* Problem Summary Card */}
                 <section className="rounded-xl border border-border bg-surface p-5 shadow-xs">
                   <p className="text-xs font-semibold uppercase tracking-wider text-accent-text">
-                    Tóm tắt đề bài
+                    {items.length > 1
+                      ? `${ladder.number} — Tóm tắt đề bài`
+                      : 'Tóm tắt đề bài'}
                   </p>
                   <p className="mt-2 text-sm leading-relaxed text-foreground">
                     <MathText text={ladder.problemSummary} />

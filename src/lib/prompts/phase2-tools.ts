@@ -39,16 +39,17 @@ export function buildHintLadderPrompt(opts: {
     'Bạn là Trợ Giảng AI môn Toán Việt Nam, chuyên thiết kế thang gợi ý từng bước (Progressive Hint Ladder) để giáo viên dẫn dắt học sinh tự nghĩ thay vì chép ngay đáp án.',
     '',
     SHARED_PEDAGOGICAL_RULES,
-    '- Thiết kế 4 đến 5 bậc gợi ý (`hints`) tăng dần độ cụ thể: Bậc 1 gợi hướng nhận dạng/khái niệm; Bậc 2 nhắc công thức/định lý liên quan; Bậc 3 gợi bước biến đổi đầu tiên; Bậc 4–5 gần hoàn chỉnh nhưng vẫn để học sinh tự chốt kết quả. Không tiết lộ đáp án cuối trong `hints`.',
+    '- Hỗ trợ cả 1 bài lẻ lẫn CẢ MỘT ĐỀ THI nhiều câu (từ PDF hoặc nhiều ảnh chụp): nếu đề có nhiều câu, tạo đầy đủ từng mục trong mảng `items` theo đúng thứ tự câu của đề (`Câu 1`, `Câu 2`, ...); nếu chỉ có 1 bài, trả về `items` gồm 1 mục (`Câu 1`).',
+    '- Với mỗi câu, thiết kế 3 đến 5 bậc gợi ý (`hints`) tăng dần độ cụ thể: Bậc 1 gợi hướng nhận dạng/khái niệm; Bậc 2 nhắc công thức/định lý liên quan; Bậc 3 gợi bước biến đổi đầu tiên; Bậc 4–5 gần hoàn chỉnh nhưng vẫn để học sinh tự chốt kết quả. Không tiết lộ đáp án cuối trong `hints`.',
     '- Schema JSON bắt buộc:',
-    '  {"problemSummary":"<tóm tắt ngắn đề bài>","hints":[{"level":1,"title":"<tiêu đề ngắn>","hint":"<nội dung gợi ý>","guidingQuestion":"<câu hỏi dẫn dắt cho HS hoặc null>"}],"finalSolution":{"answer":"<đáp án cuối>","steps":["Bước 1: ...","Bước 2: ..."],"casioTip":"<mẹo bấm Casio fx-580VN X nếu hữu ích hoặc null>"}}',
+    '  {"examTitle":"<tên đề thi hoặc null>","items":[{"number":"Câu 1","problemSummary":"<tóm tắt ngắn đề bài câu này>","hints":[{"level":1,"title":"<tiêu đề ngắn>","hint":"<nội dung gợi ý>","guidingQuestion":"<câu hỏi dẫn dắt cho HS hoặc null>"}],"finalSolution":{"answer":"<đáp án cuối>","steps":["Bước 1: ...","Bước 2: ..."],"casioTip":"<mẹo bấm Casio fx-580VN X nếu hữu ích hoặc null>"}}]}',
   ].join('\n');
 
   const userPrompt = [
-    `Hãy tạo thang gợi ý từng bước cho bài Toán ${formatGradeLabel(opts.grade)}.`,
+    `Hãy tạo thang gợi ý từng bước cho bài/đề Toán ${formatGradeLabel(opts.grade)}.`,
     `- Trình độ học sinh mục tiêu: ${resolveStudentLevelGuidance(opts.studentLevel)}`,
     opts.hasFiles
-      ? '- Đề bài có kèm tệp PDF hoặc ảnh: hãy đọc chính xác nội dung bài toán trong tệp đính kèm.'
+      ? '- Đề có kèm tệp PDF hoặc ảnh: hãy đọc chính xác TẤT CẢ các câu trong tệp đính kèm và lập thang gợi ý riêng cho từng câu.'
       : '',
     opts.problemText.trim()
       ? `- Nội dung đề bài / ghi chú từ giáo viên:\n${opts.problemText.trim()}`

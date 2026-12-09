@@ -105,9 +105,6 @@ export default function HomePage() {
                         <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-accent-border bg-accent-soft text-accent-text">
                           <Icon className="h-5 w-5" aria-hidden />
                         </span>
-                        <span className="rounded-md border border-accent-border bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-text">
-                          Sẵn sàng
-                        </span>
                       </div>
 
                       <h3 className="mt-4 text-base font-semibold text-foreground">
