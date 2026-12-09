@@ -411,6 +411,9 @@ export function QuickVideoPlayer({ script }: QuickVideoPlayerProps) {
   const voiceEnabledRef = useRef(true);
   const speechSupportedRef = useRef(false);
   const viVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const ttsCacheRef = useRef<Map<string, string>>(new Map());
+  const ttsAbortRef = useRef<AbortController | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastFrameMsRef = useRef<number | null>(null);
   const lastUiSyncMsRef = useRef<number>(0);
@@ -442,6 +445,18 @@ export function QuickVideoPlayer({ script }: QuickVideoPlayerProps) {
   }, [voiceEnabled]);
 
   const cancelSpeech = useCallback(() => {
+    if (ttsAbortRef.current) {
+      ttsAbortRef.current.abort();
+      ttsAbortRef.current = null;
+    }
+    if (audioRef.current) {
+      try {
+        audioRef.current.pause();
+        audioRef.current.currentTime = 0;
+      } catch {
+        // Ignore audio element pause errors.
+      }
+    }
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
       return;
     }
@@ -452,33 +467,86 @@ export function QuickVideoPlayer({ script }: QuickVideoPlayerProps) {
     }
   }, []);
 
+  const speakWithViBrowserVoice = useCallback((trimmed: string) => {
+    // Only use browser speechSynthesis when an actual Vietnamese voice exists;
+    // never let an English system voice butcher Vietnamese text.
+    if (
+      !viVoiceRef.current ||
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window) ||
+      typeof SpeechSynthesisUtterance === 'undefined'
+    ) {
+      return;
+    }
+    try {
+      const utterance = new SpeechSynthesisUtterance(trimmed);
+      utterance.lang = 'vi-VN';
+      utterance.rate = 1;
+      utterance.voice = viVoiceRef.current;
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Never interrupt visual playback if TTS fails.
+    }
+  }, []);
+
   const speakText = useCallback(
     (text: string) => {
-      if (
-        !speechSupportedRef.current ||
-        !voiceEnabledRef.current ||
-        typeof window === 'undefined' ||
-        !('speechSynthesis' in window) ||
-        typeof SpeechSynthesisUtterance === 'undefined'
-      ) {
+      if (!voiceEnabledRef.current || typeof window === 'undefined') {
         return;
       }
       cancelSpeech();
       const trimmed = text.trim();
       if (!trimmed) return;
-      try {
-        const utterance = new SpeechSynthesisUtterance(trimmed);
-        utterance.lang = 'vi-VN';
-        utterance.rate = 1;
-        if (viVoiceRef.current) {
-          utterance.voice = viVoiceRef.current;
+
+      const playBlobUrl = (blobUrl: string) => {
+        if (!voiceEnabledRef.current) return;
+        try {
+          if (!audioRef.current) {
+            audioRef.current = new Audio();
+          }
+          audioRef.current.src = blobUrl;
+          void audioRef.current.play().catch(() => {
+            speakWithViBrowserVoice(trimmed);
+          });
+        } catch {
+          speakWithViBrowserVoice(trimmed);
         }
-        window.speechSynthesis.speak(utterance);
-      } catch {
-        // Never interrupt visual playback if TTS fails.
+      };
+
+      const cached = ttsCacheRef.current.get(trimmed);
+      if (cached) {
+        playBlobUrl(cached);
+        return;
       }
+
+      const controller = new AbortController();
+      ttsAbortRef.current = controller;
+
+      void (async () => {
+        try {
+          const res = await fetch('/api/video/tts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: trimmed }),
+            signal: controller.signal,
+          });
+          if (!res.ok) {
+            throw new Error(`TTS HTTP ${res.status}`);
+          }
+          const blob = await res.blob();
+          if (controller.signal.aborted || ttsAbortRef.current !== controller) {
+            return;
+          }
+          const url = URL.createObjectURL(blob);
+          ttsCacheRef.current.set(trimmed, url);
+          playBlobUrl(url);
+        } catch {
+          if (controller.signal.aborted) return;
+          speakWithViBrowserVoice(trimmed);
+        }
+      })();
     },
-    [cancelSpeech],
+    [cancelSpeech, speakWithViBrowserVoice],
   );
 
   const renderCurrentFrame = useCallback(() => {
@@ -520,12 +588,14 @@ export function QuickVideoPlayer({ script }: QuickVideoPlayerProps) {
 
   // Detect browser capabilities on mount (SSR-safe)
   useEffect(() => {
+    // Server Vietnamese TTS (/api/video/tts) works on every browser, so voice is always available.
+    speechSupportedRef.current = true;
+    setSpeechSupported(true);
+
     const hasSpeech =
       typeof window !== 'undefined' &&
       'speechSynthesis' in window &&
       typeof SpeechSynthesisUtterance !== 'undefined';
-    speechSupportedRef.current = hasSpeech;
-    setSpeechSupported(hasSpeech);
 
     if (hasSpeech) {
       const pickViVoice = () => {
@@ -577,14 +647,19 @@ export function QuickVideoPlayer({ script }: QuickVideoPlayerProps) {
     renderCurrentFrame();
   }, [script, currentIndex, renderCurrentFrame]);
 
-  // Cleanup RAF, speech, and recorder on unmount
+  // Cleanup RAF, speech, cached audio URLs, and recorder on unmount
   useEffect(() => {
+    const cache = ttsCacheRef.current;
     return () => {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
       }
       cancelSpeech();
       stopRecorder(true);
+      for (const url of cache.values()) {
+        URL.revokeObjectURL(url);
+      }
+      cache.clear();
     };
   }, [cancelSpeech, stopRecorder]);
 
