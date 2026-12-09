@@ -41,21 +41,21 @@ const SIDEBAR_TOOLS: NavTool[] = [
     icon: Video,
   },
   {
-    id: 'goi-y-tung-buoc',
+    id: 'goi-y',
     label: 'Gợi ý từng bước',
-    badge: 'Đợt 2',
+    href: '/goi-y',
     icon: ListChecks,
   },
   {
-    id: 'phieu-luyen-tap',
+    id: 'luyen-tap',
     label: 'Phiếu luyện tập',
-    badge: 'Đợt 2',
+    href: '/luyen-tap',
     icon: ClipboardList,
   },
   {
     id: 'phan-tich-loi',
     label: 'Phân tích lỗi HS',
-    badge: 'Đợt 2',
+    href: '/phan-tich-loi',
     icon: BarChart3,
   },
 ];
@@ -80,6 +80,7 @@ export function AppShell({ children, activeTool }: AppShellProps) {
         <div className="flex items-center justify-between px-2 pt-1">
           <Link
             href="/"
+            aria-current={activeTool === 'home' ? 'page' : undefined}
             onClick={() => setMobileOpen(false)}
             className="flex items-center gap-2.5 text-foreground transition-colors hover:text-accent-text"
           >
@@ -107,6 +108,7 @@ export function AppShell({ children, activeTool }: AppShellProps) {
         <nav aria-label="Điều hướng chính" className="space-y-1">
           <Link
             href="/"
+            aria-current={activeTool === 'home' ? 'page' : undefined}
             onClick={() => setMobileOpen(false)}
             className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
               activeTool === 'home'
@@ -132,6 +134,7 @@ export function AppShell({ children, activeTool }: AppShellProps) {
                     <li key={tool.id}>
                       <Link
                         href={tool.href}
+                        aria-current={isActive ? 'page' : undefined}
                         onClick={() => setMobileOpen(false)}
                         className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                           isActive
@@ -173,8 +176,8 @@ export function AppShell({ children, activeTool }: AppShellProps) {
       </div>
 
       <div className="border-t border-border px-3 pt-4 text-xs text-muted">
-        <p className="font-medium text-foreground">Phiên bản Đợt 1</p>
-        <p className="mt-0.5">Giải đề PDF &amp; lưu lịch sử cục bộ</p>
+        <p className="font-medium text-foreground">Phiên bản Đợt 2</p>
+        <p className="mt-0.5">Giải đề, gợi ý, luyện tập &amp; sửa lỗi HS</p>
       </div>
     </div>
   );

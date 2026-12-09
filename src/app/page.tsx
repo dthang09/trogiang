@@ -36,19 +36,19 @@ const TOOL_CARDS: ToolCard[] = [
     icon: Video,
   },
   {
-    id: 'goi-y-tung-buoc',
+    id: 'goi-y',
     title: 'Gợi ý từng bước',
     description:
       'Tạo chuỗi gợi ý phân tầng từ hướng dẫn khái quát đến bước giải cụ thể mà không lộ đáp án sớm.',
-    badge: 'Đợt 2',
+    href: '/goi-y',
     icon: ListChecks,
   },
   {
-    id: 'phieu-luyen-tap',
+    id: 'luyen-tap',
     title: 'Phiếu luyện tập',
     description:
       'Sinh hệ thống bài tập tương tự theo mức độ tăng dần từ một đề gốc hoặc chủ đề kiến thức.',
-    badge: 'Đợt 2',
+    href: '/luyen-tap',
     icon: ClipboardList,
   },
   {
@@ -56,7 +56,7 @@ const TOOL_CARDS: ToolCard[] = [
     title: 'Phân tích lỗi HS',
     description:
       'Tổng hợp các lỗi sai phổ biến từ bài làm học sinh và đề xuất hướng khắc phục kịp thời.',
-    badge: 'Đợt 2',
+    href: '/phan-tich-loi',
     icon: BarChart3,
   },
 ];
