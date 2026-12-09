@@ -185,8 +185,8 @@ function synthesizeSlideAudio(slides, voiceKey, outDir) {
 
     try {
       execFileSync(
-        'edge-tts',
-        ['--voice', voiceName, '--text', slide.narration, '--write-media', audioPath],
+        'python3',
+        ['-m', 'edge_tts', '--voice', voiceName, `--text=${slide.narration}`, '--write-media', audioPath],
         { stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 },
       );
 

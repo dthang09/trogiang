@@ -325,6 +325,7 @@ describe('Video API Routes', () => {
             workflow_runs: [
               {
                 id: 777,
+                display_title: `Render HyperFrames [${jobId}]`,
                 status: 'in_progress',
                 conclusion: null,
                 html_url: 'https://github.com/dthang09/trogiang/actions/runs/777',
@@ -346,6 +347,92 @@ describe('Video API Routes', () => {
         jobId,
         status: 'in_progress',
         runUrl: 'https://github.com/dthang09/trogiang/actions/runs/777',
+      });
+    });
+
+    it('correlates workflow runs by jobId in display_title/name and ignores unrelated failed runs', async () => {
+      process.env.GITHUB_TOKEN = 'ghp_test_token';
+      process.env.GITHUB_REPO = 'dthang09/trogiang';
+      const jobId = 'abc1234';
+
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response(null, { status: 404 }))
+        .mockResolvedValueOnce(
+          Response.json({
+            workflow_runs: [
+              {
+                id: 888,
+                name: 'Render HyperFrames [other999]',
+                display_title: 'Render HyperFrames [other999]',
+                status: 'completed',
+                conclusion: 'failure',
+                html_url: 'https://github.com/dthang09/trogiang/actions/runs/888',
+              },
+              {
+                id: 889,
+                name: 'Render HyperFrames [abc1234]',
+                display_title: 'Render HyperFrames [abc1234]',
+                status: 'in_progress',
+                conclusion: null,
+                html_url: 'https://github.com/dthang09/trogiang/actions/runs/889',
+              },
+            ],
+          }),
+        );
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      const res = await getRender(makeRenderGetRequest(`?jobId=${jobId}`));
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as {
+        jobId?: string;
+        status?: string;
+        runUrl?: string;
+      };
+      expect(json).toEqual({
+        jobId,
+        status: 'in_progress',
+        runUrl: 'https://github.com/dthang09/trogiang/actions/runs/889',
+      });
+    });
+
+    it('returns failed with actionable error when matched run succeeded but release asset is missing', async () => {
+      process.env.GITHUB_TOKEN = 'ghp_test_token';
+      process.env.GITHUB_REPO = 'dthang09/trogiang';
+      const jobId = 'abc1234';
+
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(Response.json({ assets: [] }))
+        .mockResolvedValueOnce(
+          Response.json({
+            workflow_runs: [
+              {
+                id: 901,
+                display_title: 'Render HyperFrames [abc1234]',
+                status: 'completed',
+                conclusion: 'success',
+                html_url: 'https://github.com/dthang09/trogiang/actions/runs/901',
+              },
+            ],
+          }),
+        );
+      globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+      const res = await getRender(makeRenderGetRequest(`?jobId=${jobId}`));
+      expect(res.status).toBe(200);
+      const json = (await res.json()) as {
+        jobId?: string;
+        status?: string;
+        error?: string;
+        runUrl?: string;
+      };
+      expect(json).toEqual({
+        jobId,
+        status: 'failed',
+        error:
+          'Workflow đã chạy xong nhưng không tìm thấy tệp video đầu ra. Vui lòng kiểm tra log trên GitHub Actions.',
+        runUrl: 'https://github.com/dthang09/trogiang/actions/runs/901',
       });
     });
   });

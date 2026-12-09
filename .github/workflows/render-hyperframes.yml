@@ -1,4 +1,5 @@
 name: Render HyperFrames Video
+run-name: Render HyperFrames [${{ inputs.job_id }}]
 
 on:
   workflow_dispatch:
@@ -49,6 +50,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y ffmpeg
           python3 -m pip install --quiet edge-tts || python3 -m pip install --quiet --break-system-packages edge-tts || true
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Build HyperFrames composition
         env:

@@ -45,6 +45,7 @@ interface RenderJobState {
   downloadUrl?: string;
   fileName?: string;
   runUrl?: string;
+  error?: string;
 }
 
 interface RenderErrorState {
@@ -78,7 +79,7 @@ function buildHyperFramesReadme(script: VideoScript): string {
     '## Cách render ra video `.mp4` trên máy cá nhân',
     '',
     '1. Giải nén tệp `hyperframes-video.zip` vào một thư mục.',
-    '2. Mở Terminal / PowerShell tại thư mục vừa giải nén (cần có Node.js 18+).',
+    '2. Mở Terminal / PowerShell tại thư mục vừa giải nén (cần có Node.js 22+).',
     '3. Chạy lệnh:',
     '',
     '```bash',
@@ -108,6 +109,8 @@ export default function VideoPage() {
 
   const scriptAbortRef = useRef<AbortController | null>(null);
   const renderAbortRef = useRef<AbortController | null>(null);
+  const pollAbortRef = useRef<AbortController | null>(null);
+  const activeJobIdRef = useRef<string | null>(null);
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const clearPollTimer = useCallback(() => {
@@ -121,17 +124,27 @@ export default function VideoPage() {
     return () => {
       scriptAbortRef.current?.abort();
       renderAbortRef.current?.abort();
+      pollAbortRef.current?.abort();
+      activeJobIdRef.current = null;
       clearPollTimer();
     };
   }, [clearPollTimer]);
 
   const pollRenderStatus = useCallback(
     async (jobId: string) => {
+      if (activeJobIdRef.current !== jobId) return;
+
+      pollAbortRef.current?.abort();
+      const controller = new AbortController();
+      pollAbortRef.current = controller;
+
       try {
         const res = await fetch(
           `/api/video/render?jobId=${encodeURIComponent(jobId)}`,
-          { cache: 'no-store' },
+          { cache: 'no-store', signal: controller.signal },
         );
+
+        if (activeJobIdRef.current !== jobId) return;
 
         if (!res.ok) {
           let message = 'Không thể kiểm tra tiến độ render trên GitHub Actions.';
@@ -143,9 +156,14 @@ export default function VideoPage() {
           } catch {
             // Keep fallback error message.
           }
+
+          if (activeJobIdRef.current !== jobId) return;
+
           setRenderError({ status: res.status, message });
           if (res.status === 401 || res.status === 503 || res.status === 400) {
             clearPollTimer();
+            activeJobIdRef.current = null;
+            setRenderJob({ jobId, status: 'failed' });
           }
           return;
         }
@@ -156,7 +174,10 @@ export default function VideoPage() {
           downloadUrl?: string;
           fileName?: string;
           runUrl?: string;
+          error?: string;
         };
+
+        if (activeJobIdRef.current !== jobId) return;
 
         setRenderError(null);
         setRenderJob({
@@ -165,17 +186,25 @@ export default function VideoPage() {
           downloadUrl: data.downloadUrl,
           fileName: data.fileName,
           runUrl: data.runUrl,
+          error: data.error,
         });
 
         if (data.status === 'completed' || data.status === 'failed') {
           clearPollTimer();
+          activeJobIdRef.current = null;
         }
-      } catch {
+      } catch (err) {
+        if (err instanceof Error && err.name === 'AbortError') return;
+        if (activeJobIdRef.current !== jobId) return;
         setRenderError({
           status: 502,
           message:
             'Mất kết nối tạm thời khi kiểm tra tiến độ render. Hệ thống sẽ thử lại sau 10 giây.',
         });
+      } finally {
+        if (pollAbortRef.current === controller) {
+          pollAbortRef.current = null;
+        }
       }
     },
     [clearPollTimer],
@@ -198,6 +227,7 @@ export default function VideoPage() {
 
     return () => {
       clearPollTimer();
+      pollAbortRef.current?.abort();
     };
   }, [activePollJobId, clearPollTimer, pollRenderStatus]);
 
@@ -207,6 +237,9 @@ export default function VideoPage() {
     scriptAbortRef.current = controller;
 
     clearPollTimer();
+    activeJobIdRef.current = null;
+    pollAbortRef.current?.abort();
+    pollAbortRef.current = null;
     renderAbortRef.current?.abort();
     setRenderJob(null);
     setRenderError(null);
@@ -316,6 +349,9 @@ export default function VideoPage() {
     renderAbortRef.current = controller;
 
     clearPollTimer();
+    activeJobIdRef.current = null;
+    pollAbortRef.current?.abort();
+    pollAbortRef.current = null;
     setIsDispatching(true);
     setRenderError(null);
     setRenderJob(null);
@@ -353,6 +389,7 @@ export default function VideoPage() {
       };
       if (renderAbortRef.current !== controller) return;
 
+      activeJobIdRef.current = data.jobId;
       setRenderJob({
         jobId: data.jobId,
         status: data.status,
@@ -722,7 +759,8 @@ export default function VideoPage() {
                                       ? 'Đang render trên GitHub Actions (2–5 phút)...'
                                       : renderJob.status === 'completed'
                                         ? 'Hoàn tất! Video .mp4 đã sẵn sàng.'
-                                        : 'Quá trình render trên GitHub Actions gặp lỗi.'}
+                                        : (renderJob.error ??
+                                          'Quá trình render trên GitHub Actions gặp lỗi.')}
                                 </p>
                                 <p className="mt-0.5 text-muted">
                                   Mã tác vụ: <code>{renderJob.jobId}</code>

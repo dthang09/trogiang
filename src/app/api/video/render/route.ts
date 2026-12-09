@@ -26,25 +26,15 @@ interface GitHubReleaseResponse {
 }
 
 interface GitHubWorkflowRun {
+  name?: string;
+  display_title?: string;
   status?: string;
   conclusion?: string | null;
   html_url?: string;
-  created_at?: string;
 }
 
 interface GitHubRunsResponse {
   workflow_runs?: GitHubWorkflowRun[];
-}
-
-function parseDispatchTimestampMs(jobId: string): number | null {
-  const prefix = jobId.split('-')[0] ?? '';
-  if (!/^[0-9a-z]+$/i.test(prefix)) return null;
-  const parsed = parseInt(prefix, 36);
-  // Only treat prefix as an epoch timestamp if it falls within a realistic 2023-2096 range.
-  if (parsed > 1_700_000_000_000 && parsed < 4_000_000_000_000) {
-    return parsed;
-  }
-  return null;
 }
 
 /** Dispatches the GitHub Actions HyperFrames render workflow for an authenticated teacher. */
@@ -201,15 +191,10 @@ export async function GET(req: Request): Promise<Response> {
 
     const runsData = (await runsRes.json()) as GitHubRunsResponse;
     const runs = runsData.workflow_runs ?? [];
-    const dispatchedAtMs = parseDispatchTimestampMs(jobId);
 
-    const matchingRuns =
-      dispatchedAtMs === null
-        ? runs
-        : runs.filter((run) => {
-            const createdMs = run.created_at ? Date.parse(run.created_at) : NaN;
-            return Number.isNaN(createdMs) || createdMs >= dispatchedAtMs - 60_000;
-          });
+    const matchingRuns = runs.filter(
+      (run) => run.display_title?.includes(jobId) || run.name?.includes(jobId),
+    );
 
     const activeInProgress = matchingRuns.find(
       (run) => run.status === 'in_progress',
@@ -242,11 +227,20 @@ export async function GET(req: Request): Promise<Response> {
     }
 
     const latestRun = matchingRuns[0];
-    if (
-      latestRun &&
-      latestRun.status === 'completed' &&
-      latestRun.conclusion !== 'success'
-    ) {
+    if (latestRun && latestRun.status === 'completed') {
+      if (latestRun.conclusion === 'success') {
+        return Response.json(
+          {
+            jobId,
+            status: 'failed',
+            error:
+              'Workflow đã chạy xong nhưng không tìm thấy tệp video đầu ra. Vui lòng kiểm tra log trên GitHub Actions.',
+            ...(latestRun.html_url ? { runUrl: latestRun.html_url } : {}),
+          },
+          { status: 200 },
+        );
+      }
+
       return Response.json(
         {
           jobId,
