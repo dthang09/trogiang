@@ -1,0 +1,86 @@
+import type { z } from 'zod';
+import {
+  classifyGeminiError,
+  getGeminiClient,
+  resolveModelName,
+  type ModelChoice,
+} from '@/lib/gemini';
+import { parseGeminiJson, type ToolInputFile } from '@/lib/phase2-schemas';
+
+export type GeminiJsonToolResult<T> =
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      status: 429 | 502 | 503;
+      code: 'RATE_LIMITED' | 'INVALID_OUTPUT' | 'SERVER_ERROR';
+      error: string;
+    };
+
+/**
+ * Executes a single non-streaming Gemini JSON call with optional inline files,
+ * validates the output with Zod, and maps Gemini/API errors to clean HTTP codes.
+ */
+export async function runGeminiJsonTool<T>(params: {
+  modelChoice: ModelChoice;
+  systemInstruction: string;
+  userPrompt: string;
+  files?: ToolInputFile[];
+  schema: z.ZodType<T>;
+  signal?: AbortSignal;
+}): Promise<GeminiJsonToolResult<T>> {
+  let ai: ReturnType<typeof getGeminiClient>;
+  try {
+    ai = getGeminiClient();
+  } catch (err) {
+    const message =
+      err instanceof Error
+        ? err.message
+        : 'Thiếu biến môi trường GEMINI_API_KEY trên máy chủ.';
+    return {
+      ok: false,
+      status: 503,
+      code: 'SERVER_ERROR',
+      error: message,
+    };
+  }
+
+  const inlineDataParts = (params.files ?? []).map((file) => ({
+    inlineData: {
+      mimeType: file.mimeType,
+      data: file.dataBase64.trim(),
+    },
+  }));
+
+  try {
+    const response = await ai.models.generateContent({
+      model: resolveModelName(params.modelChoice),
+      contents: [...inlineDataParts, { text: params.userPrompt }],
+      config: {
+        systemInstruction: params.systemInstruction,
+        responseMimeType: 'application/json',
+        temperature: 0.2,
+        abortSignal: params.signal,
+      },
+    });
+
+    const parsed = parseGeminiJson(response.text ?? '', params.schema);
+    if (!parsed.ok) {
+      return {
+        ok: false,
+        status: 502,
+        code: 'INVALID_OUTPUT',
+        error: parsed.error,
+      };
+    }
+
+    return { ok: true, data: parsed.data };
+  } catch (err) {
+    const classified = classifyGeminiError(err);
+    return {
+      ok: false,
+      status: classified.code === 'RATE_LIMITED' ? 429 : 503,
+      code: classified.code,
+      error: classified.message,
+    };
+  }
+}

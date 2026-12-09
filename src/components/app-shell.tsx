@@ -16,7 +16,7 @@ import {
 
 export interface AppShellProps {
   children: React.ReactNode;
-  activeTool: 'home' | 'giai-de';
+  activeTool: 'home' | 'giai-de' | 'goi-y' | 'luyen-tap' | 'phan-tich-loi';
 }
 
 interface NavTool {
