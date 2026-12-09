@@ -540,25 +540,25 @@ export function buildCinematicHyperFramesHtml(script, opts) {
     }
 
     .formula-expr {
-      font-size: 42px;
-      font-weight: 700;
+      font-size: 46px;
+      font-weight: 600;
       color: #f0fdfa;
       line-height: 1.35;
       word-break: break-word;
     }
 
-    .formula-expr .katex-display {
-      margin: 0;
-      text-align: left;
-    }
-
-    .formula-expr .katex {
-      font-size: 1.12em;
+    .formula-expr math {
+      font-size: 1.15em;
       color: #f0fdfa;
     }
 
-    .step-copy .katex, .scene-heading .katex {
+    .step-copy math, .scene-heading math {
       color: #99f6e4;
+      font-size: 1.06em;
+    }
+
+    .katex-html {
+      display: none !important;
     }
 
     /* Kinetic phrase-by-phrase caption dock */
@@ -588,7 +588,7 @@ export function buildCinematicHyperFramesHtml(script, opts) {
     .caption-stage {
       position: relative;
       flex: 1;
-      min-height: 44px;
+      min-height: 68px;
       display: flex;
       align-items: center;
     }
@@ -597,8 +597,8 @@ export function buildCinematicHyperFramesHtml(script, opts) {
       position: absolute;
       left: 0;
       right: 0;
-      font-size: 28px;
-      line-height: 1.35;
+      font-size: 25px;
+      line-height: 1.32;
       font-weight: 500;
       color: #e2e8f0;
       opacity: 0;
@@ -666,7 +666,8 @@ export function buildCinematicHyperFramesHtml(script, opts) {
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.21/dist/contrib/auto-render.min.js"></script>
   <script>
     (function () {
-      // 1) Render every .formula-expr directly via katex.render in displayMode (works with or without $...$)
+      // 1) Render every .formula-expr using Chrome's native MathML (output: 'mathml')
+      // so formulas stay razor-sharp offline without duplicate .katex-html fallback text.
       if (typeof katex !== 'undefined' && typeof katex.render === 'function') {
         var formulaNodes = document.querySelectorAll('.formula-expr[data-latex]');
         formulaNodes.forEach(function (el) {
@@ -674,12 +675,12 @@ export function buildCinematicHyperFramesHtml(script, opts) {
           if (!raw) return;
           var cleaned = raw.replace(/^\$\$|\$\$$/g, '').replace(/^\$|\$$/g, '').trim();
           try {
-            katex.render(cleaned, el, { displayMode: true, throwOnError: false, strict: false });
+            katex.render(cleaned, el, { displayMode: true, output: 'mathml', throwOnError: false, strict: false });
           } catch (e) {}
         });
       }
 
-      // 2) Render inline/display LaTeX inside headings and bullets via KaTeX auto-render
+      // 2) Render inline/display LaTeX inside headings and bullets via native MathML
       if (typeof renderMathInElement === 'function') {
         try {
           renderMathInElement(document.getElementById('root'), {
@@ -687,6 +688,7 @@ export function buildCinematicHyperFramesHtml(script, opts) {
               { left: '$$', right: '$$', display: true },
               { left: '$', right: '$', display: false }
             ],
+            output: 'mathml',
             throwOnError: false,
             strict: false
           });
