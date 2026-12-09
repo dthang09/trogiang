@@ -638,7 +638,7 @@ export default function VideoPage() {
                   {/* Tab 1: Quick Browser Player */}
                   {mode === 'quick' ? (
                     <div className="mt-4">
-                      <QuickVideoPlayer script={script} />
+                      <QuickVideoPlayer script={script} voice={voice} />
                     </div>
                   ) : null}
 
@@ -647,11 +647,12 @@ export default function VideoPage() {
                     <div className="mt-4 space-y-4">
                       <div className="rounded-lg border border-border bg-surface-muted/60 p-4">
                         <h3 className="text-sm font-semibold text-foreground">
-                          Xuất video chất lượng cao bằng HyperFrames
+                          Xuất video Full HD 1080p bằng HyperFrames
                         </h3>
                         <p className="mt-1 text-xs leading-relaxed text-muted">
-                          HyperFrames kết xuất từng khung hình 1280×720 ổn định
-                          kèm giọng đọc tiếng Việt tự nhiên (Edge TTS) thành tệp{' '}
+                          HyperFrames kết xuất từng khung hình 1920×1080 kèm hiệu
+                          ứng chuyển cảnh, KaTeX và giọng đọc tiếng Việt cảm xúc
+                          (Gemini Native TTS, tự fallback Edge TTS) thành tệp{' '}
                           <code>.mp4</code>. Bạn có thể render tự động trên
                           GitHub Actions hoặc tải gói project <code>.zip</code>{' '}
                           để tự render trên máy.
@@ -663,7 +664,7 @@ export default function VideoPage() {
                             htmlFor="hf-voice-select"
                             className="block text-xs font-medium text-foreground"
                           >
-                            Giọng đọc tiếng Việt (Edge TTS)
+                            Giọng đọc tiếng Việt (Gemini Native TTS)
                           </label>
                           <select
                             id="hf-voice-select"
@@ -675,9 +676,11 @@ export default function VideoPage() {
                             className="mt-1.5 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground focus:border-accent focus:outline-none disabled:opacity-60"
                           >
                             <option value="female">
-                              Nữ — Hoài My (vi-VN)
+                              Nữ — Ấm áp, truyền cảm (Gemini Kore)
                             </option>
-                            <option value="male">Nam — Nam Minh (vi-VN)</option>
+                            <option value="male">
+                              Nam — Thân thiện, rõ ràng (Gemini Puck)
+                            </option>
                           </select>
                         </div>
 

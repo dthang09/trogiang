@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildCinematicHyperFramesHtml } from '../src/lib/hyperframes-html.mjs';
+import { synthesizeGeminiTts } from '../src/lib/gemini-tts.mjs';
 
 const VOICE_MAP = {
   female: 'vi-VN-HoaiMyNeural',
@@ -146,28 +147,80 @@ function loadAndValidateScript(opts) {
   };
 }
 
-function synthesizeSlideAudio(slides, voiceKey, outDir) {
+async function synthesizeSlideAudio(slides, voiceKey, outDir) {
   const voiceName = VOICE_MAP[voiceKey];
+  const geminiKey = String(process.env.GEMINI_API_KEY || '').trim();
   const audioFiles = new Array(slides.length).fill(null);
 
   for (let i = 0; i < slides.length; i += 1) {
     const slide = slides[i];
-    const audioFileName = `audio-${i}.mp3`;
-    const audioPath = path.join(outDir, audioFileName);
+    let producedFile = null;
 
-    try {
-      execFileSync(
-        'python3',
-        ['-m', 'edge_tts', '--voice', voiceName, `--text=${slide.narration}`, '--write-media', audioPath],
-        { stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 },
-      );
-
-      if (!fs.existsSync(audioPath) || fs.statSync(audioPath).size === 0) {
-        throw new Error('edge-tts produced an empty audio file');
+    // 1) Primary: Expressive Gemini Native TTS if GEMINI_API_KEY secret is configured
+    if (geminiKey) {
+      if (i > 0) {
+        // Gentle spacing between slides to respect free-tier RPM
+        await new Promise((r) => setTimeout(r, 1200));
       }
+      const gem = await synthesizeGeminiTts({
+        apiKey: geminiKey,
+        text: slide.narration,
+        voice: voiceKey,
+      });
+      if (gem && gem.bytes.byteLength > 0) {
+        const fileName = `audio-${i}.${gem.ext}`;
+        fs.writeFileSync(path.join(outDir, fileName), gem.bytes);
+        producedFile = fileName;
+        console.log(`[tts] Slide ${i}: synthesized with Gemini Native TTS (${fileName})`);
+      } else {
+        console.warn(`[warn] Gemini TTS unavailable for slide ${i}; falling back to edge-tts`);
+      }
+    }
 
-      audioFiles[i] = audioFileName;
+    // 2) Fallback: edge-tts with slightly warmer/slower pacing
+    if (!producedFile) {
+      const audioFileName = `audio-${i}.mp3`;
+      const audioPath = path.join(outDir, audioFileName);
+      try {
+        execFileSync(
+          'python3',
+          [
+            '-m',
+            'edge_tts',
+            '--voice',
+            voiceName,
+            '--rate=-6%',
+            '--pitch=+2Hz',
+            `--text=${slide.narration}`,
+            '--write-media',
+            audioPath,
+          ],
+          { stdio: ['ignore', 'pipe', 'pipe'], timeout: 60_000 },
+        );
 
+        if (!fs.existsSync(audioPath) || fs.statSync(audioPath).size === 0) {
+          throw new Error('edge-tts produced an empty audio file');
+        }
+        producedFile = audioFileName;
+      } catch (ttsErr) {
+        console.warn(
+          `[warn] edge-tts failed for slide ${i}; falling back to silent captioned slide: ${
+            ttsErr instanceof Error ? ttsErr.message : String(ttsErr)
+          }`,
+        );
+        if (fs.existsSync(audioPath)) {
+          try {
+            fs.unlinkSync(audioPath);
+          } catch {
+            // Ignore cleanup errors for partial TTS output.
+          }
+        }
+      }
+    }
+
+    if (producedFile) {
+      audioFiles[i] = producedFile;
+      const fullPath = path.join(outDir, producedFile);
       try {
         const probeOut = execFileSync(
           'ffprobe',
@@ -178,7 +231,7 @@ function synthesizeSlideAudio(slides, voiceKey, outDir) {
             'format=duration',
             '-of',
             'default=noprint_wrappers=1:nokey=1',
-            audioPath,
+            fullPath,
           ],
           { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 15_000 },
         );
@@ -188,32 +241,18 @@ function synthesizeSlideAudio(slides, voiceKey, outDir) {
         }
       } catch (probeErr) {
         console.warn(
-          `[warn] ffprobe failed for slide ${i} (${audioFileName}), keeping duration ${slide.durationSec}s: ${
+          `[warn] ffprobe failed for slide ${i} (${producedFile}), keeping duration ${slide.durationSec}s: ${
             probeErr instanceof Error ? probeErr.message : String(probeErr)
           }`,
         );
       }
-    } catch (ttsErr) {
-      console.warn(
-        `[warn] edge-tts failed for slide ${i}; falling back to silent captioned slide: ${
-          ttsErr instanceof Error ? ttsErr.message : String(ttsErr)
-        }`,
-      );
-      if (fs.existsSync(audioPath)) {
-        try {
-          fs.unlinkSync(audioPath);
-        } catch {
-          // Ignore cleanup errors for partial TTS output.
-        }
-      }
-      audioFiles[i] = null;
     }
   }
 
   return audioFiles;
 }
 
-function main() {
+async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
   const script = loadAndValidateScript(opts);
   const outDir = path.resolve(opts.outDir);
@@ -222,7 +261,7 @@ function main() {
 
   const audioFiles = opts.skipTts
     ? new Array(script.slides.length).fill(null)
-    : synthesizeSlideAudio(script.slides, opts.voice, outDir);
+    : await synthesizeSlideAudio(script.slides, opts.voice, outDir);
 
   script.totalDurationSec = script.slides.reduce((sum, s) => sum + s.durationSec, 0);
 
@@ -238,4 +277,7 @@ function main() {
   );
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

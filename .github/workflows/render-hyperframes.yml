@@ -56,6 +56,7 @@ jobs:
         env:
           SCRIPT_BASE64: ${{ github.event.inputs.script_base64 }}
           VOICE: ${{ github.event.inputs.voice }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           node scripts/build-hyperframes-composition.mjs \
             --script-base64 "$SCRIPT_BASE64" \

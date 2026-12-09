@@ -1,4 +1,5 @@
 import { requireAccess } from '@/lib/auth';
+import { synthesizeGeminiTts } from '@/lib/gemini-tts.mjs';
 import { splitTextForTts } from '@/lib/tts-chunks';
 
 export const maxDuration = 60;
@@ -17,10 +18,10 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: 'Dữ liệu JSON không hợp lệ.' }, { status: 400 });
   }
 
-  const rawText =
-    typeof body === 'object' && body !== null && typeof (body as Record<string, unknown>).text === 'string'
-      ? ((body as Record<string, unknown>).text as string).trim()
-      : '';
+  const record =
+    typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
+  const rawText = typeof record.text === 'string' ? record.text.trim() : '';
+  const voice: 'female' | 'male' = record.voice === 'male' ? 'male' : 'female';
 
   if (!rawText) {
     return Response.json({ error: 'Thiếu nội dung lời đọc.' }, { status: 400 });
@@ -33,6 +34,28 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
+  // 1) Primary: Expressive Gemini Native TTS (uses existing GEMINI_API_KEY)
+  if (process.env.GEMINI_API_KEY) {
+    const geminiAudio = await synthesizeGeminiTts({
+      apiKey: process.env.GEMINI_API_KEY,
+      text: rawText,
+      voice,
+      signal: req.signal,
+    });
+    if (geminiAudio) {
+      return new Response(Buffer.from(geminiAudio.bytes), {
+        status: 200,
+        headers: {
+          'Content-Type': geminiAudio.mimeType,
+          'Content-Length': String(geminiAudio.bytes.byteLength),
+          'X-TTS-Provider': 'gemini',
+          'Cache-Control': 'private, max-age=3600',
+        },
+      });
+    }
+  }
+
+  // 2) Fallback: Zero-dep Vietnamese MP3 TTS if Gemini TTS is rate-limited/unavailable
   const chunks = splitTextForTts(rawText, 180);
   const buffers: Buffer[] = [];
 
@@ -79,6 +102,7 @@ export async function POST(req: Request): Promise<Response> {
     headers: {
       'Content-Type': 'audio/mpeg',
       'Content-Length': String(combined.byteLength),
+      'X-TTS-Provider': 'fallback',
       'Cache-Control': 'private, max-age=3600',
     },
   });

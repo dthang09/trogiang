@@ -17,6 +17,7 @@ import type { VideoScript, VideoSlide, VideoSlideKind } from '@/lib/video-schema
 
 export interface QuickVideoPlayerProps {
   script: VideoScript;
+  voice?: 'female' | 'male';
 }
 
 const CANVAS_WIDTH = 1280;
@@ -388,7 +389,7 @@ function drawSlideCanvas(
   }
 }
 
-export function QuickVideoPlayer({ script }: QuickVideoPlayerProps) {
+export function QuickVideoPlayer({ script, voice = 'female' }: QuickVideoPlayerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Playback state for UI rendering
@@ -409,6 +410,7 @@ export function QuickVideoPlayer({ script }: QuickVideoPlayerProps) {
   const slideElapsedRef = useRef(0);
   const isPlayingRef = useRef(false);
   const voiceEnabledRef = useRef(true);
+  const voiceChoiceRef = useRef<'female' | 'male'>(voice);
   const speechSupportedRef = useRef(false);
   const viVoiceRef = useRef<SpeechSynthesisVoice | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -443,6 +445,10 @@ export function QuickVideoPlayer({ script }: QuickVideoPlayerProps) {
   useEffect(() => {
     voiceEnabledRef.current = voiceEnabled;
   }, [voiceEnabled]);
+
+  useEffect(() => {
+    voiceChoiceRef.current = voice;
+  }, [voice]);
 
   const cancelSpeech = useCallback(() => {
     if (ttsAbortRef.current) {
@@ -513,7 +519,9 @@ export function QuickVideoPlayer({ script }: QuickVideoPlayerProps) {
         }
       };
 
-      const cached = ttsCacheRef.current.get(trimmed);
+      const currentVoice = voiceChoiceRef.current;
+      const cacheKey = `${currentVoice}:${trimmed}`;
+      const cached = ttsCacheRef.current.get(cacheKey);
       if (cached) {
         playBlobUrl(cached);
         return;
@@ -527,7 +535,7 @@ export function QuickVideoPlayer({ script }: QuickVideoPlayerProps) {
           const res = await fetch('/api/video/tts', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ text: trimmed }),
+            body: JSON.stringify({ text: trimmed, voice: currentVoice }),
             signal: controller.signal,
           });
           if (!res.ok) {
@@ -538,7 +546,7 @@ export function QuickVideoPlayer({ script }: QuickVideoPlayerProps) {
             return;
           }
           const url = URL.createObjectURL(blob);
-          ttsCacheRef.current.set(trimmed, url);
+          ttsCacheRef.current.set(cacheKey, url);
           playBlobUrl(url);
         } catch {
           if (controller.signal.aborted) return;
