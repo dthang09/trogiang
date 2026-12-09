@@ -1,6 +1,6 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 
-export const MAX_PDF_BYTES = 4 * 1024 * 1024;
+export const MAX_PDF_BYTES = 3 * 1024 * 1024;
 export const MAX_IMAGE_COUNT = 10;
 
 const MAX_IMAGE_EDGE_PX = 1600;
@@ -22,7 +22,7 @@ export interface UploadFile {
 
 /**
  * Validates selected files on the client before any upload or rendering work.
- * Enforces: non-empty selection, allowed MIME types, max 1 PDF <= 4 MB or
+ * Enforces: non-empty selection, allowed MIME types, max 1 PDF <= 3 MB or
  * max 10 images, and never mixing PDFs with images.
  */
 export function validateSelectedFiles(
@@ -70,7 +70,7 @@ export function validateSelectedFiles(
       return {
         ok: false,
         error:
-          'Tệp PDF vượt quá giới hạn 4 MB. Vui lòng nén PDF hoặc chụp ảnh từng trang đề.',
+          'Tệp PDF vượt quá giới hạn 3 MB. Vui lòng nén PDF hoặc chụp ảnh từng trang đề.',
       };
     }
     return { ok: true, kind: 'pdf' };
@@ -178,16 +178,18 @@ async function compressImageFile(file: File): Promise<{
   }
 }
 
-async function renderPdfPagesToImages(file: File): Promise<string[]> {
+async function renderPdfPagesToImages(
+  file: File,
+): Promise<{ previews: string[]; warning?: string }> {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
-    return [];
+    return { previews: [] };
   }
 
   let pdfDocument: PDFDocumentProxy | null = null;
 
   try {
     const pdfjs = await import('pdfjs-dist');
-    pdfjs.GlobalWorkerOptions.workerSrc = `https://unpkg.com/pdfjs-dist@${pdfjs.version}/build/pdf.worker.min.mjs`;
+    pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
 
     const data = new Uint8Array(await file.arrayBuffer());
     const loadingTask = pdfjs.getDocument({ data });
@@ -216,9 +218,18 @@ async function renderPdfPagesToImages(file: File): Promise<string[]> {
       }
     }
 
-    return previews;
+    const warning =
+      pdfDocument.numPages > MAX_PDF_PREVIEW_PAGES
+        ? `Bản xem trước in chỉ hiển thị ${MAX_PDF_PREVIEW_PAGES}/${pdfDocument.numPages} trang đầu của tệp PDF (AI vẫn giải toàn bộ đề).`
+        : undefined;
+
+    return { previews, warning };
   } catch {
-    return [];
+    return {
+      previews: [],
+      warning:
+        'Không thể tạo ảnh xem trước cho tệp PDF này. AI vẫn giải đề bình thường, nhưng bản in A4 sẽ không kèm ảnh đề gốc.',
+    };
   } finally {
     try {
       await pdfDocument?.destroy();
@@ -230,11 +241,15 @@ async function renderPdfPagesToImages(file: File): Promise<string[]> {
 
 /**
  * Validates selected files, compresses images (or reads PDF + renders preview pages),
- * and verifies total decoded upload payload stays within the 4 MB limit.
+ * and verifies total decoded upload payload stays within the 3 MB limit.
  */
 export async function prepareFilesForUpload(
   files: File[],
-): Promise<{ uploadFiles: UploadFile[]; previewImages: string[] }> {
+): Promise<{
+  uploadFiles: UploadFile[];
+  previewImages: string[];
+  previewWarning?: string;
+}> {
   const validation = validateSelectedFiles(files);
   if (!validation.ok) {
     throw new Error(validation.error);
@@ -242,7 +257,7 @@ export async function prepareFilesForUpload(
 
   if (validation.kind === 'pdf') {
     const pdfFile = files[0];
-    const [buffer, previewImages] = await Promise.all([
+    const [buffer, previewResult] = await Promise.all([
       pdfFile.arrayBuffer(),
       renderPdfPagesToImages(pdfFile),
     ]);
@@ -250,7 +265,7 @@ export async function prepareFilesForUpload(
 
     if (estimateDecodedBytes(dataBase64) > MAX_PDF_BYTES) {
       throw new Error(
-        'Tệp PDF vượt quá giới hạn 4 MB. Vui lòng nén PDF hoặc chụp ảnh từng trang đề.',
+        'Tệp PDF vượt quá giới hạn 3 MB. Vui lòng nén PDF hoặc chụp ảnh từng trang đề.',
       );
     }
 
@@ -262,7 +277,8 @@ export async function prepareFilesForUpload(
           dataBase64,
         },
       ],
-      previewImages,
+      previewImages: previewResult.previews,
+      previewWarning: previewResult.warning,
     };
   }
 
@@ -277,7 +293,7 @@ export async function prepareFilesForUpload(
 
   if (totalBytes > MAX_PDF_BYTES) {
     throw new Error(
-      'Tổng dung lượng ảnh sau khi nén vượt quá giới hạn 4 MB. Vui lòng giảm số lượng ảnh.',
+      'Tổng dung lượng ảnh sau khi nén vượt quá giới hạn 3 MB. Vui lòng giảm số lượng ảnh.',
     );
   }
 

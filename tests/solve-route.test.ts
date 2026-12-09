@@ -112,9 +112,9 @@ describe('POST /api/solve', () => {
     if (!r5.ok) expect(r5.status).toBe(400);
   });
 
-  it('rejects payloads whose decoded bytes exceed 4 MB with 413 (Review Focus #3)', async () => {
+  it('rejects payloads whose decoded bytes exceed 3 MB with 413 (Review Focus #3)', async () => {
     process.env.ACCESS_CODE = 'secret';
-    const bigBase64 = 'A'.repeat(5_600_000); // ~4.2 MB decoded
+    const bigBase64 = 'A'.repeat(4_200_000); // ~3.15 MB decoded
     const req = makeAuthRequest({
       files: [{ name: 'big.pdf', mimeType: 'application/pdf', dataBase64: bigBase64 }],
       options: baseOptions,
@@ -227,6 +227,31 @@ describe('POST /api/solve', () => {
         generateContentStream: vi.fn().mockResolvedValue(
           (async function* () {
             yield { text: 'Xin lỗi, tôi không thể đọc đề này.\n{bad json' };
+          })(),
+        ),
+      },
+    } as never);
+
+    const res = await POST(
+      makeAuthRequest({
+        files: [{ name: 'page1.png', mimeType: 'image/png', dataBase64: 'AAAA' }],
+        options: baseOptions,
+        modelChoice: 'fast',
+      }),
+    );
+
+    const events = await readNdjsonEvents(res);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ event: 'error', code: 'INVALID_OUTPUT' });
+  });
+
+  it('emits INVALID_OUTPUT when stream yields zero questions and zero invalid lines (empty EOF)', async () => {
+    process.env.ACCESS_CODE = 'secret';
+    vi.spyOn(geminiModule, 'getGeminiClient').mockReturnValue({
+      models: {
+        generateContentStream: vi.fn().mockResolvedValue(
+          (async function* () {
+            yield { text: '' };
           })(),
         ),
       },

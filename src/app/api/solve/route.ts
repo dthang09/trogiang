@@ -59,10 +59,19 @@ export async function POST(req: Request): Promise<Response> {
   }));
 
   const encoder = new TextEncoder();
+  let closed = false;
   const stream = new ReadableStream<Uint8Array>({
+    cancel() {
+      closed = true;
+    },
     async start(controller) {
       const emit = (ev: StreamEvent) => {
-        controller.enqueue(encoder.encode(`${JSON.stringify(ev)}\n`));
+        if (closed) return;
+        try {
+          controller.enqueue(encoder.encode(`${JSON.stringify(ev)}\n`));
+        } catch {
+          closed = true;
+        }
       };
 
       let buffer = '';
@@ -87,40 +96,53 @@ export async function POST(req: Request): Promise<Response> {
           config: {
             systemInstruction,
             temperature: 0.2,
+            abortSignal: req.signal,
           },
         });
 
         for await (const chunk of responseStream) {
+          if (closed || req.signal.aborted) break;
           const text = chunk.text ?? '';
           if (!text) continue;
           buffer += text;
           applyParsed(parseNdjsonLines(buffer));
         }
 
-        if (buffer.trim().length > 0) {
-          applyParsed(parseNdjsonLines(`${buffer}\n`));
-        }
+        if (!closed && !req.signal.aborted) {
+          if (buffer.trim().length > 0) {
+            applyParsed(parseNdjsonLines(`${buffer}\n`));
+          }
 
-        if (!sawDone) {
-          if (questionCount === 0 && totalInvalid > 0) {
-            emit({
-              event: 'error',
-              code: 'INVALID_OUTPUT',
-              message:
-                'AI trả về định dạng không hợp lệ. Vui lòng thử lại hoặc đổi model.',
-            });
-          } else {
-            emit({
-              event: 'done',
-              partial: totalInvalid > 0 || buffer.trim().length > 0,
-            });
+          if (!sawDone) {
+            if (questionCount === 0) {
+              emit({
+                event: 'error',
+                code: 'INVALID_OUTPUT',
+                message:
+                  'AI không trả về câu lời giải nào hợp lệ. Vui lòng thử lại hoặc đổi model.',
+              });
+            } else {
+              emit({
+                event: 'done',
+                partial: totalInvalid > 0,
+              });
+            }
           }
         }
       } catch (err) {
-        const { code, message } = classifyGeminiError(err);
-        emit({ event: 'error', code, message });
+        if (!closed && !req.signal.aborted) {
+          const { code, message } = classifyGeminiError(err);
+          emit({ event: 'error', code, message });
+        }
       } finally {
-        controller.close();
+        if (!closed) {
+          closed = true;
+          try {
+            controller.close();
+          } catch {
+            // Stream already closed or cancelled by client.
+          }
+        }
       }
     },
   });

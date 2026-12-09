@@ -115,7 +115,7 @@ export function ExamUploader({
         >
           Tải đề thi &amp; tùy chọn
         </h2>
-        <span className="text-xs text-muted">PDF ≤ 4 MB hoặc ≤ 10 ảnh</span>
+        <span className="text-xs text-muted">PDF ≤ 3 MB hoặc ≤ 10 ảnh</span>
       </div>
 
       {/* Dropzone */}
@@ -171,7 +171,7 @@ export function ExamUploader({
           Kéo thả đề thi vào đây hoặc bấm để chọn tệp
         </p>
         <p className="mt-1 text-xs text-muted">
-          Hỗ trợ 1 tệp PDF (tối đa 4 MB) hoặc tối đa 10 ảnh (JPG, PNG, WEBP)
+          Hỗ trợ 1 tệp PDF (tối đa 3 MB) hoặc tối đa 10 ảnh (JPG, PNG, WEBP)
         </p>
       </div>
 

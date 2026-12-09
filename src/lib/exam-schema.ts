@@ -20,14 +20,23 @@ export type SolveOptions = z.infer<typeof SolveOptionsSchema>;
 
 export const QuestionSolutionSchema = z.object({
   number: z.string().min(1),
-  section: z.string().optional(),
+  section: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
   type: QuestionTypeSchema,
   summary: z.string(),
   answer: z.string(),
   steps: z.array(z.string()),
   teachingTip: z.string(),
-  commonMistake: z.string().optional(),
-  casioTip: z.string().optional(),
+  commonMistake: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
+  casioTip: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
 
 export type QuestionSolution = z.infer<typeof QuestionSolutionSchema>;
@@ -35,7 +44,10 @@ export type QuestionSolution = z.infer<typeof QuestionSolutionSchema>;
 export const FormulaItemSchema = z.object({
   title: z.string().min(1),
   content: z.string(),
-  appliesTo: z.string().optional(),
+  appliesTo: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? undefined),
 });
 
 export type FormulaItem = z.infer<typeof FormulaItemSchema>;
@@ -44,7 +56,12 @@ export const StreamEventSchema = z.discriminatedUnion('event', [
   z.object({
     event: z.literal('meta'),
     title: z.string(),
-    totalEstimated: z.number().int().nonnegative().optional(),
+    totalEstimated: z
+      .number()
+      .int()
+      .nonnegative()
+      .nullish()
+      .transform((v) => v ?? undefined),
   }),
   z.object({
     event: z.literal('question'),
@@ -56,7 +73,10 @@ export const StreamEventSchema = z.discriminatedUnion('event', [
   }),
   z.object({
     event: z.literal('done'),
-    partial: z.boolean().optional(),
+    partial: z
+      .boolean()
+      .nullish()
+      .transform((v) => v ?? undefined),
   }),
   z.object({
     event: z.literal('error'),

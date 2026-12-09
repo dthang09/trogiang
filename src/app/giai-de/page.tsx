@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Clock, FileText, Trash2 } from 'lucide-react';
+import { AlertTriangle, Clock, FileText, Trash2 } from 'lucide-react';
 import { AppShell } from '@/components/app-shell';
 import { ExamUploader } from '@/components/exam-uploader';
 import { PrintableSolution } from '@/components/printable-solution';
@@ -69,6 +69,7 @@ export default function ExamSolverPage() {
   const [questions, setQuestions] = useState<QuestionSolution[]>([]);
   const [formulas, setFormulas] = useState<FormulaItem[]>([]);
   const [previewImages, setPreviewImages] = useState<string[]>([]);
+  const [previewWarning, setPreviewWarning] = useState<string | null>(null);
 
   const [history, setHistory] = useState<SavedExam[]>([]);
   const [savedJustNow, setSavedJustNow] = useState(false);
@@ -138,14 +139,19 @@ export default function ExamSolverPage() {
     setQuestions([]);
     setFormulas([]);
     setPreviewImages([]);
+    setPreviewWarning(null);
 
     let accTitle = fallbackTitle;
     const accQuestions: QuestionSolution[] = [];
     const accFormulas: FormulaItem[] = [];
+    let sawDone = false;
+    let sawError = false;
 
     try {
       const prepared = await prepareFilesForUpload(files);
+      if (abortRef.current !== controller) return;
       setPreviewImages(prepared.previewImages);
+      setPreviewWarning(prepared.previewWarning ?? null);
       setIsPreparing(false);
       setIsStreaming(true);
 
@@ -160,7 +166,17 @@ export default function ExamSolverPage() {
         signal: controller.signal,
       });
 
+      if (abortRef.current !== controller) return;
+
       if (!response.ok) {
+        if (response.status === 413) {
+          setError({
+            code: 'SERVER_ERROR',
+            message:
+              'Dung lượng tệp vượt quá giới hạn máy chủ (3 MB). Vui lòng nén PDF hoặc giảm số ảnh.',
+          });
+          return;
+        }
         let message = 'Không thể gửi yêu cầu giải đề. Vui lòng thử lại.';
         try {
           const data = (await response.json()) as { error?: string };
@@ -210,6 +226,7 @@ export default function ExamSolverPage() {
               setFormulas([...accFormulas]);
               break;
             case 'done':
+              sawDone = true;
               if (ev.partial) {
                 setIsPartial(true);
               }
@@ -225,6 +242,7 @@ export default function ExamSolverPage() {
               }
               break;
             case 'error':
+              sawError = true;
               setError({ code: ev.code, message: ev.message });
               break;
           }
@@ -233,6 +251,7 @@ export default function ExamSolverPage() {
 
       while (true) {
         const { done, value } = await reader.read();
+        if (abortRef.current !== controller) return;
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         const parsed = parseNdjsonLines(buffer);
@@ -247,7 +266,30 @@ export default function ExamSolverPage() {
       if (buffer.trim().length > 0) {
         processEvents(parseNdjsonLines(`${buffer}\n`));
       }
+
+      if (abortRef.current !== controller) return;
+
+      if (!sawDone && !sawError) {
+        if (accQuestions.length > 0) {
+          setIsPartial(true);
+          persistExam({
+            id: newId,
+            title: accTitle,
+            grade: options.grade,
+            studentLevel: options.studentLevel,
+            questions: accQuestions,
+            formulas: accFormulas,
+          });
+        } else {
+          setError({
+            code: 'SERVER_ERROR',
+            message:
+              'Kết nối bị ngắt trước khi nhận được lời giải. Vui lòng thử lại.',
+          });
+        }
+      }
     } catch (err) {
+      if (abortRef.current !== controller) return;
       if (err instanceof Error && err.name === 'AbortError') {
         if (accQuestions.length > 0) {
           setIsPartial(true);
@@ -260,9 +302,9 @@ export default function ExamSolverPage() {
           : 'Không thể xử lý tệp hoặc kết nối máy chủ. Vui lòng thử lại.';
       setError({ code: 'SERVER_ERROR', message });
     } finally {
-      setIsPreparing(false);
-      setIsStreaming(false);
       if (abortRef.current === controller) {
+        setIsPreparing(false);
+        setIsStreaming(false);
         abortRef.current = null;
       }
     }
@@ -293,12 +335,16 @@ export default function ExamSolverPage() {
 
   const handleLoadHistory = (item: SavedExam) => {
     abortRef.current?.abort();
+    abortRef.current = null;
+    setIsPreparing(false);
+    setIsStreaming(false);
     setExamId(item.id);
     setTitle(item.title);
     setTotalEstimated(item.questions.length);
     setQuestions(item.questions);
     setFormulas(item.formulas);
     setPreviewImages([]);
+    setPreviewWarning(null);
     setIsPartial(false);
     setError(null);
     setSavedJustNow(false);
@@ -434,8 +480,22 @@ export default function ExamSolverPage() {
           </div>
 
           {/* Right column: Live solution viewer */}
-          <div className="lg:col-span-7 xl:col-span-8">
+          <div className="space-y-4 lg:col-span-7 xl:col-span-8">
+            {previewWarning ? (
+              <div
+                role="status"
+                className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/35 dark:text-amber-100"
+              >
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
+                  aria-hidden
+                />
+                <p>{previewWarning}</p>
+              </div>
+            ) : null}
+
             <SolutionViewer
+              examId={examId ?? 'none'}
               title={title}
               totalEstimated={totalEstimated}
               questions={questions}

@@ -64,6 +64,67 @@ describe('exam-schema & gemini helpers', () => {
     expect(res.remainder).toBe(partialTail);
   });
 
+  it('accepts null for optional fields and normalizes them to undefined', () => {
+    const parsedQ = QuestionSolutionSchema.safeParse({
+      number: 'Câu 2',
+      section: null,
+      type: 'mcq',
+      summary: 'Tìm tập xác định',
+      answer: 'B',
+      steps: ['Bước 1: đặt điều kiện'],
+      teachingTip: 'Chú ý mẫu số khác 0',
+      commonMistake: null,
+      casioTip: null,
+    });
+    expect(parsedQ.success).toBe(true);
+    if (parsedQ.success) {
+      expect(parsedQ.data.section).toBeUndefined();
+      expect(parsedQ.data.commonMistake).toBeUndefined();
+      expect(parsedQ.data.casioTip).toBeUndefined();
+    }
+
+    const lines = [
+      JSON.stringify({ event: 'meta', title: 'Đề kiểm tra', totalEstimated: null }),
+      JSON.stringify({
+        event: 'question',
+        data: {
+          number: 'Câu 1',
+          section: null,
+          type: 'short_answer',
+          summary: 'Tính đạo hàm',
+          answer: '2x',
+          steps: ['Bước 1: áp dụng công thức'],
+          teachingTip: 'Nhớ hạ số mũ',
+          commonMistake: null,
+          casioTip: null,
+        },
+      }),
+      JSON.stringify({
+        event: 'formula',
+        data: { title: 'Đạo hàm lũy thừa', content: '$(x^n)\' = nx^{n-1}$', appliesTo: null },
+      }),
+      JSON.stringify({ event: 'done', partial: null }),
+    ].join('\n');
+
+    const res = parseNdjsonLines(`${lines}\n`);
+    expect(res.invalidLines).toBe(0);
+    expect(res.events).toHaveLength(4);
+    expect(res.events[0]).toEqual({
+      event: 'meta',
+      title: 'Đề kiểm tra',
+      totalEstimated: undefined,
+    });
+    if (res.events[1]?.event === 'question') {
+      expect(res.events[1].data.section).toBeUndefined();
+      expect(res.events[1].data.commonMistake).toBeUndefined();
+      expect(res.events[1].data.casioTip).toBeUndefined();
+    }
+    if (res.events[2]?.event === 'formula') {
+      expect(res.events[2].data.appliesTo).toBeUndefined();
+    }
+    expect(res.events[3]).toEqual({ event: 'done', partial: undefined });
+  });
+
   it('returns empty remainder when NDJSON buffer ends with newline', () => {
     const line1 = JSON.stringify({ event: 'done' });
     const res = parseNdjsonLines(`${line1}\n`);

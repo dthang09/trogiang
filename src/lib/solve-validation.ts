@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { SolveOptionsSchema } from '@/lib/exam-schema';
 
 const MAX_IMAGES = 10;
-const MAX_DECODED_BYTES = 4 * 1024 * 1024;
+export const MAX_TOTAL_BYTES = 3 * 1024 * 1024;
 
 const ALLOWED_MIME_TYPES = [
   'application/pdf',
@@ -33,7 +33,7 @@ function estimateDecodedBytes(base64: string): number {
 
 /**
  * Validates the solve request payload, enforcing MIME allowlist, file count/mixing
- * rules (max 1 PDF or max 10 images, never mixed), and the 4 MB decoded byte limit.
+ * rules (max 1 PDF or max 10 images, never mixed), and the 3 MB decoded byte limit.
  */
 export function validateSolveRequest(
   body: unknown,
@@ -79,12 +79,12 @@ export function validateSolveRequest(
   let totalBytes = 0;
   for (const file of files) {
     totalBytes += estimateDecodedBytes(file.dataBase64);
-    if (totalBytes > MAX_DECODED_BYTES) {
+    if (totalBytes > MAX_TOTAL_BYTES) {
       return {
         ok: false,
         status: 413,
         error:
-          'Dung lượng tệp vượt quá giới hạn 4 MB. Vui lòng nén PDF hoặc giảm số ảnh.',
+          'Dung lượng tệp vượt quá giới hạn 3 MB. Vui lòng nén PDF hoặc giảm số ảnh.',
       };
     }
   }

@@ -7,20 +7,20 @@ import {
 } from '@/lib/client-files';
 
 describe('validateSelectedFiles', () => {
-  it('accepts a single valid PDF at or under 4 MB', () => {
+  it('accepts a single valid PDF at or under 3 MB', () => {
     const res = validateSelectedFiles([
       { name: 'de-toan.pdf', type: 'application/pdf', size: MAX_PDF_BYTES },
     ]);
     expect(res).toEqual({ ok: true, kind: 'pdf' });
   });
 
-  it('rejects a PDF larger than 4 MB with a Vietnamese message mentioning 4 MB', () => {
+  it('rejects a PDF larger than 3 MB with a Vietnamese message mentioning 3 MB', () => {
     const res = validateSelectedFiles([
       { name: 'de-nang.pdf', type: 'application/pdf', size: MAX_PDF_BYTES + 1 },
     ]);
     expect(res.ok).toBe(false);
     if (!res.ok) {
-      expect(res.error).toContain('4 MB');
+      expect(res.error).toContain('3 MB');
     }
   });
 
@@ -83,6 +83,6 @@ describe('prepareFilesForUpload', () => {
       size: MAX_PDF_BYTES + 100,
     } as File;
 
-    await expect(prepareFilesForUpload([oversizedPdf])).rejects.toThrow(/4 MB/);
+    await expect(prepareFilesForUpload([oversizedPdf])).rejects.toThrow(/3 MB/);
   });
 });

@@ -24,6 +24,7 @@ export interface SolverErrorState {
 }
 
 export interface SolutionViewerProps {
+  examId: string;
   title: string;
   totalEstimated?: number;
   questions: QuestionSolution[];
@@ -264,6 +265,7 @@ function QuestionCard({ question, onSave }: QuestionCardProps) {
 }
 
 export function SolutionViewer({
+  examId,
   title,
   totalEstimated,
   questions,
@@ -413,7 +415,7 @@ export function SolutionViewer({
         <div className="space-y-4">
           {questions.map((question, idx) => (
             <QuestionCard
-              key={`${question.number}-${idx}`}
+              key={`${examId}-${question.number}-${idx}`}
               question={question}
               onSave={(updated) => onUpdateQuestion(idx, updated)}
             />
