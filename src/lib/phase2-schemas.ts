@@ -59,6 +59,19 @@ export const HintCollectionSchema = z
 
 export type HintCollection = z.infer<typeof HintCollectionSchema>;
 
+export const ExamOutlineQuestionSchema = z.object({
+  number: z.string().min(1),
+  statement: z.string().min(1),
+});
+
+export const ExamOutlineSchema = z.object({
+  examTitle: nullableString(),
+  questions: z.array(ExamOutlineQuestionSchema).min(1),
+});
+
+export type ExamOutlineQuestion = z.infer<typeof ExamOutlineQuestionSchema>;
+export type ExamOutline = z.infer<typeof ExamOutlineSchema>;
+
 export const WorkedExampleSchema = z.object({
   problem: z.string().min(1),
   steps: z.array(z.string()),

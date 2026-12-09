@@ -28,6 +28,7 @@ export async function runGeminiJsonTool<T>(params: {
   files?: ToolInputFile[];
   schema: z.ZodType<T>;
   signal?: AbortSignal;
+  maxOutputTokens?: number;
 }): Promise<GeminiJsonToolResult<T>> {
   let ai: ReturnType<typeof getGeminiClient>;
   try {
@@ -60,6 +61,7 @@ export async function runGeminiJsonTool<T>(params: {
         systemInstruction: params.systemInstruction,
         responseMimeType: 'application/json',
         temperature: 0.2,
+        maxOutputTokens: params.maxOutputTokens ?? 8192,
         abortSignal: params.signal,
       },
     });

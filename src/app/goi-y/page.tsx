@@ -25,7 +25,13 @@ import {
   type ProblemInputSubmitData,
 } from '@/components/problem-input';
 import type { ModelChoice } from '@/lib/gemini';
-import type { HintCollection, HintLadder } from '@/lib/phase2-schemas';
+import type {
+  ExamOutline,
+  ExamOutlineQuestion,
+  HintCollection,
+  HintLadder,
+  HintQuestionItem,
+} from '@/lib/phase2-schemas';
 
 interface ToolErrorState {
   code: 'RATE_LIMITED' | 'INVALID_OUTPUT' | 'SERVER_ERROR';
@@ -47,25 +53,64 @@ function normalizeHintsResponse(raw: HintCollection | HintLadder): HintCollectio
   };
 }
 
+async function parseErrorResponse(response: Response): Promise<ToolErrorState> {
+  if (response.status === 413) {
+    return {
+      code: 'SERVER_ERROR',
+      message:
+        'Dung lượng tệp vượt quá giới hạn máy chủ (3 MB). Vui lòng nén PDF hoặc giảm số ảnh.',
+    };
+  }
+  let code: ToolErrorState['code'] =
+    response.status === 429 ? 'RATE_LIMITED' : 'SERVER_ERROR';
+  let message =
+    response.status === 401
+      ? 'Phiên truy cập đã hết hạn. Vui lòng tải lại trang và nhập mã truy cập.'
+      : 'Không thể tạo thang gợi ý. Vui lòng thử lại.';
+  try {
+    const errBody = (await response.json()) as { code?: string; error?: string };
+    if (
+      errBody.code === 'RATE_LIMITED' ||
+      errBody.code === 'INVALID_OUTPUT' ||
+      errBody.code === 'SERVER_ERROR'
+    ) {
+      code = errBody.code;
+    }
+    if (typeof errBody.error === 'string' && errBody.error.trim()) {
+      message = errBody.error;
+    }
+  } catch {
+    // Keep fallback error message when response body is not JSON.
+  }
+  return { code, message };
+}
+
 export default function HintsPage() {
   const [modelChoice, setModelChoice] = useState<ModelChoice>('fast');
-  const [isLoading, setIsLoading] = useState(false);
+  const [isExtracting, setIsExtracting] = useState(false);
+  const [loadingQuestionIdx, setLoadingQuestionIdx] = useState<number | null>(null);
   const [error, setError] = useState<ToolErrorState | null>(null);
-  const [collection, setCollection] = useState<HintCollection | null>(null);
+  const [examTitle, setExamTitle] = useState<string | undefined>(undefined);
+  const [outline, setOutline] = useState<ExamOutlineQuestion[]>([]);
+  const [laddersByIdx, setLaddersByIdx] = useState<Record<number, HintQuestionItem>>({});
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [progressByIdx, setProgressByIdx] = useState<Record<number, QuestionProgress>>({});
 
+  const lastInputRef = useRef<ProblemInputSubmitData | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const questionAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     return () => {
       abortRef.current?.abort();
+      questionAbortRef.current?.abort();
     };
   }, []);
 
-  const items = collection?.items ?? [];
-  const activeIdx = Math.min(selectedIdx, Math.max(0, items.length - 1));
-  const ladder = items[activeIdx] ?? null;
+  const isLoading = isExtracting || loadingQuestionIdx !== null;
+  const activeIdx = Math.min(selectedIdx, Math.max(0, outline.length - 1));
+  const activeOutline = outline[activeIdx] ?? null;
+  const ladder = laddersByIdx[activeIdx] ?? null;
   const activeProgress = progressByIdx[activeIdx] ?? {
     revealedCount: 1,
     showSolution: false,
@@ -94,18 +139,124 @@ export default function HintsPage() {
 
   const totalHints = orderedHints.length;
 
+  const loadQuestionHints = async (
+    idx: number,
+    question: ExamOutlineQuestion,
+    inputData: ProblemInputSubmitData,
+    overrideModel?: ModelChoice,
+  ) => {
+    questionAbortRef.current?.abort();
+    const controller = new AbortController();
+    questionAbortRef.current = controller;
+
+    setLoadingQuestionIdx(idx);
+    setError(null);
+
+    try {
+      const response = await fetch('/api/hints', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...inputData,
+          modelChoice: overrideModel ?? inputData.modelChoice,
+          targetQuestion: question.number,
+          problemText: `${question.number}: ${question.statement}`,
+        }),
+        signal: controller.signal,
+      });
+
+      if (questionAbortRef.current !== controller) return;
+
+      if (!response.ok) {
+        setError(await parseErrorResponse(response));
+        return;
+      }
+
+      const raw = (await response.json()) as HintCollection | HintLadder;
+      if (questionAbortRef.current !== controller) return;
+
+      const normalized = normalizeHintsResponse(raw);
+      const first = normalized.items[0];
+      if (first) {
+        setLaddersByIdx((prev) => ({
+          ...prev,
+          [idx]: { ...first, number: question.number },
+        }));
+      }
+    } catch (err) {
+      if (questionAbortRef.current !== controller) return;
+      if (err instanceof Error && err.name === 'AbortError') return;
+      setError({
+        code: 'SERVER_ERROR',
+        message: 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra mạng và thử lại.',
+      });
+    } finally {
+      if (questionAbortRef.current === controller) {
+        setLoadingQuestionIdx(null);
+        questionAbortRef.current = null;
+      }
+    }
+  };
+
+  const handleSelectQuestion = (idx: number) => {
+    setSelectedIdx(idx);
+    setError(null);
+    if (!laddersByIdx[idx] && outline[idx] && lastInputRef.current) {
+      void loadQuestionHints(idx, outline[idx]!, lastInputRef.current, modelChoice);
+    }
+  };
+
   const handleGenerate = async (data: ProblemInputSubmitData) => {
     abortRef.current?.abort();
+    questionAbortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
+    lastInputRef.current = data;
 
-    setIsLoading(true);
+    setIsExtracting(true);
+    setLoadingQuestionIdx(null);
     setError(null);
-    setCollection(null);
+    setExamTitle(undefined);
+    setOutline([]);
+    setLaddersByIdx({});
     setSelectedIdx(0);
     setProgressByIdx({});
 
+    const looksMultiQuestion =
+      data.files.length > 0 || /(?:câu|bài)\s*2\b/i.test(data.problemText);
+
     try {
+      if (looksMultiQuestion) {
+        const extractRes = await fetch('/api/hints', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...data, action: 'extract' }),
+          signal: controller.signal,
+        });
+
+        if (abortRef.current !== controller) return;
+
+        if (!extractRes.ok) {
+          setError(await parseErrorResponse(extractRes));
+          return;
+        }
+
+        const extracted = (await extractRes.json()) as ExamOutline;
+        if (abortRef.current !== controller) return;
+
+        setExamTitle(extracted.examTitle);
+        setOutline(extracted.questions);
+        setSelectedIdx(0);
+        setIsExtracting(false);
+        abortRef.current = null;
+
+        if (extracted.questions[0]) {
+          void loadQuestionHints(0, extracted.questions[0], data, data.modelChoice);
+        }
+        return;
+      }
+
+      // Single pasted problem -> fetch hints directly in 1 call
       const response = await fetch('/api/hints', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -116,42 +267,7 @@ export default function HintsPage() {
       if (abortRef.current !== controller) return;
 
       if (!response.ok) {
-        if (response.status === 413) {
-          setError({
-            code: 'SERVER_ERROR',
-            message:
-              'Dung lượng tệp vượt quá giới hạn máy chủ (3 MB). Vui lòng nén PDF hoặc giảm số ảnh.',
-          });
-          return;
-        }
-
-        let code: ToolErrorState['code'] =
-          response.status === 429 ? 'RATE_LIMITED' : 'SERVER_ERROR';
-        let message =
-          response.status === 401
-            ? 'Phiên truy cập đã hết hạn. Vui lòng tải lại trang và nhập mã truy cập.'
-            : 'Không thể tạo thang gợi ý. Vui lòng thử lại.';
-
-        try {
-          const errBody = (await response.json()) as {
-            code?: string;
-            error?: string;
-          };
-          if (
-            errBody.code === 'RATE_LIMITED' ||
-            errBody.code === 'INVALID_OUTPUT' ||
-            errBody.code === 'SERVER_ERROR'
-          ) {
-            code = errBody.code;
-          }
-          if (typeof errBody.error === 'string' && errBody.error.trim()) {
-            message = errBody.error;
-          }
-        } catch {
-          // Keep fallback error message when response body is not JSON.
-        }
-
-        setError({ code, message });
+        setError(await parseErrorResponse(response));
         return;
       }
 
@@ -159,9 +275,19 @@ export default function HintsPage() {
       if (abortRef.current !== controller) return;
 
       const normalized = normalizeHintsResponse(rawResult);
-      setCollection(normalized);
+      setExamTitle(normalized.examTitle);
+      setOutline(
+        normalized.items.map((it) => ({
+          number: it.number,
+          statement: it.problemSummary,
+        })),
+      );
+      const map: Record<number, HintQuestionItem> = {};
+      normalized.items.forEach((it, i) => {
+        map[i] = it;
+      });
+      setLaddersByIdx(map);
       setSelectedIdx(0);
-      setProgressByIdx({});
     } catch (err) {
       if (abortRef.current !== controller) return;
       if (err instanceof Error && err.name === 'AbortError') return;
@@ -171,15 +297,19 @@ export default function HintsPage() {
       });
     } finally {
       if (abortRef.current === controller) {
-        setIsLoading(false);
+        setIsExtracting(false);
         abortRef.current = null;
       }
     }
   };
 
   const handleSwitchModel = () => {
-    setModelChoice((prev) => (prev === 'fast' ? 'alt' : 'fast'));
+    const nextModel: ModelChoice = modelChoice === 'fast' ? 'alt' : 'fast';
+    setModelChoice(nextModel);
     setError(null);
+    if (activeOutline && !ladder && lastInputRef.current) {
+      void loadQuestionHints(activeIdx, activeOutline, lastInputRef.current, nextModel);
+    }
   };
 
   const handleRevealNext = () => {
@@ -273,16 +403,90 @@ export default function HintsPage() {
               </div>
             ) : null}
 
+            {/* Multi-question exam selector (stays visible while loading individual questions!) */}
+            {outline.length > 1 ? (
+              <section
+                aria-label="Chọn câu hỏi trong đề"
+                className="rounded-xl border border-border bg-surface p-4 shadow-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-accent-text">
+                      {examTitle || `Danh sách câu hỏi (${outline.length} câu)`}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted">
+                      Đã nhận diện đủ {outline.length} câu — bấm từng câu để tạo &amp; mở gợi ý riêng
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={activeIdx <= 0}
+                      onClick={() => handleSelectQuestion(Math.max(0, activeIdx - 1))}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
+                      <span>Câu trước</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={activeIdx >= outline.length - 1}
+                      onClick={() =>
+                        handleSelectQuestion(Math.min(outline.length - 1, activeIdx + 1))
+                      }
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45"
+                    >
+                      <span>Câu sau</span>
+                      <ChevronRight className="h-3.5 w-3.5" aria-hidden />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {outline.map((item, idx) => {
+                    const isSelected = idx === activeIdx;
+                    const isLoaded = Boolean(laddersByIdx[idx]);
+                    return (
+                      <button
+                        key={`${item.number}-${idx}`}
+                        type="button"
+                        onClick={() => handleSelectQuestion(idx)}
+                        aria-current={isSelected ? 'true' : undefined}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          isSelected
+                            ? 'border-accent bg-accent-soft text-accent-text shadow-xs'
+                            : 'border-border bg-surface-muted/60 text-foreground hover:border-accent/60 hover:bg-surface-muted'
+                        }`}
+                      >
+                        <span>{item.number}</span>
+                        {isLoaded ? (
+                          <span
+                            className="h-1.5 w-1.5 rounded-full bg-teal-500"
+                            aria-hidden
+                          />
+                        ) : null}
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            ) : null}
+
             {/* Loading skeleton */}
             {isLoading ? (
               <div
                 aria-live="polite"
-                aria-label="Đang tạo thang gợi ý từng bước"
+                aria-label={
+                  isExtracting
+                    ? 'Đang quét danh sách toàn bộ câu hỏi trong đề'
+                    : `Đang tạo thang gợi ý cho ${activeOutline?.number ?? 'câu hỏi'}`
+                }
                 className="space-y-4"
               >
-                <div className="animate-pulse rounded-xl border border-border bg-surface p-5">
-                  <div className="h-4 w-32 rounded bg-surface-muted" />
-                  <div className="mt-3 h-4 w-4/5 rounded bg-surface-muted" />
+                <div className="rounded-xl border border-accent-border bg-accent-soft px-4 py-3 text-xs font-medium text-accent-text">
+                  {isExtracting
+                    ? 'Đang quét toàn bộ các câu hỏi trong đề...'
+                    : `Đang soạn thang gợi ý chi tiết cho ${activeOutline?.number ?? 'câu đang chọn'}...`}
                 </div>
                 {[0, 1, 2].map((item) => (
                   <div
@@ -301,7 +505,7 @@ export default function HintsPage() {
             ) : null}
 
             {/* Empty state */}
-            {!ladder && !isLoading && !error ? (
+            {outline.length === 0 && !isLoading && !error ? (
               <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-surface px-6 py-14 text-center">
                 <span className="flex h-12 w-12 items-center justify-center rounded-xl border border-accent-border bg-accent-soft text-accent-text">
                   <ListChecks className="h-6 w-6" aria-hidden />
@@ -310,9 +514,9 @@ export default function HintsPage() {
                   Chưa có thang gợi ý nào
                 </h2>
                 <p className="mt-1.5 max-w-md text-sm leading-relaxed text-muted">
-                  Nhập đề bài Toán hoặc tải lên PDF/ảnh ở cột bên trái rồi bấm
-                  &ldquo;Tạo thang gợi ý&rdquo;. Hệ thống sẽ mở sẵn Nấc 1 để bạn
-                  dẫn dắt học sinh từng bước.
+                  Nhập đề bài Toán hoặc tải lên cả đề PDF/ảnh ở cột bên trái rồi bấm
+                  &ldquo;Tạo thang gợi ý&rdquo;. Hệ thống sẽ quét đủ toàn bộ câu trong đề
+                  để bạn chọn từng câu mở gợi ý.
                 </p>
               </div>
             ) : null}
@@ -320,82 +524,10 @@ export default function HintsPage() {
             {/* Progressive Hint Ladder Result */}
             {ladder && !isLoading ? (
               <div className="space-y-4">
-                {/* Multi-question exam selector */}
-                {items.length > 1 ? (
-                  <section
-                    aria-label="Chọn câu hỏi trong đề"
-                    className="rounded-xl border border-border bg-surface p-4 shadow-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-xs font-semibold uppercase tracking-wider text-accent-text">
-                          {collection?.examTitle || `Danh sách câu hỏi (${items.length} câu)`}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted">
-                          Chọn từng câu để mở thang gợi ý riêng ({items.length} câu)
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={activeIdx <= 0}
-                          onClick={() => setSelectedIdx((i) => Math.max(0, i - 1))}
-                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          <ChevronLeft className="h-3.5 w-3.5" aria-hidden />
-                          <span>Câu trước</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={activeIdx >= items.length - 1}
-                          onClick={() =>
-                            setSelectedIdx((i) => Math.min(items.length - 1, i + 1))
-                          }
-                          className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-45"
-                        >
-                          <span>Câu sau</span>
-                          <ChevronRight className="h-3.5 w-3.5" aria-hidden />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap gap-1.5">
-                      {items.map((item, idx) => {
-                        const isSelected = idx === activeIdx;
-                        const prog = progressByIdx[idx];
-                        const hasOpened = Boolean(
-                          prog && (prog.revealedCount > 1 || prog.showSolution),
-                        );
-                        return (
-                          <button
-                            key={`${item.number}-${idx}`}
-                            type="button"
-                            onClick={() => setSelectedIdx(idx)}
-                            aria-current={isSelected ? 'true' : undefined}
-                            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                              isSelected
-                                ? 'border-accent bg-accent-soft text-accent-text shadow-xs'
-                                : 'border-border bg-surface-muted/60 text-foreground hover:border-accent/60 hover:bg-surface-muted'
-                            }`}
-                          >
-                            <span>{item.number}</span>
-                            {hasOpened ? (
-                              <span
-                                className="h-1.5 w-1.5 rounded-full bg-teal-500"
-                                aria-hidden
-                              />
-                            ) : null}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </section>
-                ) : null}
-
                 {/* Problem Summary Card */}
                 <section className="rounded-xl border border-border bg-surface p-5 shadow-xs">
                   <p className="text-xs font-semibold uppercase tracking-wider text-accent-text">
-                    {items.length > 1
+                    {outline.length > 1
                       ? `${ladder.number} — Tóm tắt đề bài`
                       : 'Tóm tắt đề bài'}
                   </p>

@@ -29,30 +29,71 @@ function formatGradeLabel(grade: string): string {
 /**
  * Builds system instruction and user prompt for the progressive Hint Ladder tool.
  */
+export function buildExamOutlinePrompt(opts: {
+  grade: string;
+  problemText: string;
+  hasFiles: boolean;
+}): { systemInstruction: string; userPrompt: string } {
+  const systemInstruction = [
+    'Bạn là trợ giảng Toán Việt Nam, chuyên đọc đề thi (PDF/ảnh/văn bản) và lập danh sách ĐẦY ĐỦ tất cả các câu hỏi trong đề.',
+    '',
+    'QUY TẮC BẮT BUỘC:',
+    '- Đọc TOÀN BỘ tất cả các trang của đề (Phần I, Phần II, Phần III, Phần IV, Trắc nghiệm, Đúng/Sai, Trả lời ngắn, Tự luận).',
+    '- TUYỆT ĐỐI KHÔNG BỎ SÓT bất kỳ câu nào — nếu đề có 14 câu phải liệt kê đủ 14 mục, nếu có 20 câu phải liệt kê đủ 20 mục.',
+    '- Mỗi câu chỉ cần ghi `number` (ví dụ "Câu 1", "Câu 2", ..., "Câu 14") và `statement` (tóm tắt ngắn gọn 1–2 dòng đề bài câu đó, công thức bọc trong `$...$`). KHÔNG giải bài ở bước này.',
+    '- CHỈ trả về ĐÚNG MỘT JSON object hợp lệ theo schema:',
+    '  {"examTitle":"<tên đề thi hoặc null>","questions":[{"number":"Câu 1","statement":"<tóm tắt ngắn đề câu 1>"}]}',
+  ].join('\n');
+
+  const userPrompt = [
+    `Hãy liệt kê ĐẦY ĐỦ tất cả các câu hỏi có trong đề Toán ${formatGradeLabel(opts.grade)} dưới đây.`,
+    opts.hasFiles
+      ? '- Đề có kèm tệp PDF hoặc nhiều ảnh: hãy duyệt hết từ trang đầu đến trang cuối, không dừng sớm.'
+      : '',
+    opts.problemText.trim()
+      ? `- Nội dung đề bài:\n${opts.problemText.trim()}`
+      : '',
+    'Trả về duy nhất JSON theo đúng schema.',
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return { systemInstruction, userPrompt };
+}
+
 export function buildHintLadderPrompt(opts: {
   grade: string;
   studentLevel: string;
   problemText: string;
   hasFiles: boolean;
+  targetQuestion?: string;
 }): { systemInstruction: string; userPrompt: string } {
+  const targetRule = opts.targetQuestion
+    ? `- CHỈ tạo thang gợi ý 4 đến 5 bậc cho ĐÚNG câu được yêu cầu là **${opts.targetQuestion}** trong đề (trả về mảng \`items\` gồm đúng 1 phần tử có \`number: "${opts.targetQuestion}"\`).`
+    : '- Nếu chỉ có 1 bài, trả về mảng `items` gồm 1 mục (`Câu 1`); nếu có nhiều câu, tạo từng mục trong `items`.';
+
   const systemInstruction = [
-    'Bạn là Trợ Giảng AI môn Toán Việt Nam, chuyên thiết kế thang gợi ý từng bước (Progressive Hint Ladder) để giáo viên dẫn dắt học sinh tự nghĩ thay vì chép ngay đáp án.',
+    'Bạn là trợ giảng Toán Việt Nam, chuyên thiết kế thang gợi ý từng bước (Progressive Hint Ladder) để giáo viên dẫn dắt học sinh tự nghĩ thay vì chép ngay đáp án.',
     '',
     SHARED_PEDAGOGICAL_RULES,
-    '- Hỗ trợ cả 1 bài lẻ lẫn CẢ MỘT ĐỀ THI nhiều câu (từ PDF hoặc nhiều ảnh chụp): nếu đề có nhiều câu, tạo đầy đủ từng mục trong mảng `items` theo đúng thứ tự câu của đề (`Câu 1`, `Câu 2`, ...); nếu chỉ có 1 bài, trả về `items` gồm 1 mục (`Câu 1`).',
-    '- Với mỗi câu, thiết kế 3 đến 5 bậc gợi ý (`hints`) tăng dần độ cụ thể: Bậc 1 gợi hướng nhận dạng/khái niệm; Bậc 2 nhắc công thức/định lý liên quan; Bậc 3 gợi bước biến đổi đầu tiên; Bậc 4–5 gần hoàn chỉnh nhưng vẫn để học sinh tự chốt kết quả. Không tiết lộ đáp án cuối trong `hints`.',
+    targetRule,
+    '- Với mỗi câu, thiết kế 4 đến 5 bậc gợi ý (`hints`) tăng dần độ cụ thể: Bậc 1 gợi hướng nhận dạng/khái niệm; Bậc 2 nhắc công thức/định lý liên quan; Bậc 3 gợi bước biến đổi đầu tiên; Bậc 4–5 gần hoàn chỉnh nhưng vẫn để học sinh tự chốt kết quả. Không tiết lộ đáp án cuối trong `hints`.',
     '- Schema JSON bắt buộc:',
     '  {"examTitle":"<tên đề thi hoặc null>","items":[{"number":"Câu 1","problemSummary":"<tóm tắt ngắn đề bài câu này>","hints":[{"level":1,"title":"<tiêu đề ngắn>","hint":"<nội dung gợi ý>","guidingQuestion":"<câu hỏi dẫn dắt cho HS hoặc null>"}],"finalSolution":{"answer":"<đáp án cuối>","steps":["Bước 1: ...","Bước 2: ..."],"casioTip":"<mẹo bấm Casio fx-580VN X nếu hữu ích hoặc null>"}}]}',
   ].join('\n');
 
   const userPrompt = [
-    `Hãy tạo thang gợi ý từng bước cho bài/đề Toán ${formatGradeLabel(opts.grade)}.`,
+    opts.targetQuestion
+      ? `Hãy tạo thang gợi ý từng bước CHI TIẾT cho đúng **${opts.targetQuestion}** trong đề Toán ${formatGradeLabel(opts.grade)}.`
+      : `Hãy tạo thang gợi ý từng bước cho bài Toán ${formatGradeLabel(opts.grade)}.`,
     `- Trình độ học sinh mục tiêu: ${resolveStudentLevelGuidance(opts.studentLevel)}`,
     opts.hasFiles
-      ? '- Đề có kèm tệp PDF hoặc ảnh: hãy đọc chính xác TẤT CẢ các câu trong tệp đính kèm và lập thang gợi ý riêng cho từng câu.'
+      ? opts.targetQuestion
+        ? `- Tệp PDF/ảnh đính kèm chứa cả đề: hãy tìm đúng **${opts.targetQuestion}** để đọc chính xác đề và hình vẽ (nếu có).`
+        : '- Đề có kèm tệp PDF hoặc ảnh: hãy đọc chính xác nội dung bài toán trong tệp đính kèm.'
       : '',
     opts.problemText.trim()
-      ? `- Nội dung đề bài / ghi chú từ giáo viên:\n${opts.problemText.trim()}`
+      ? `- Nội dung đề bài / tóm tắt câu cần gợi ý:\n${opts.problemText.trim()}`
       : '',
     'Trả về duy nhất JSON theo đúng schema.',
   ]

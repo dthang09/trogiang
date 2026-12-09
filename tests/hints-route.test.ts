@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAccessToken } from '@/lib/auth';
 import * as geminiJsonModule from '@/lib/gemini-json';
-import type { HintLadder } from '@/lib/phase2-schemas';
+import { ExamOutlineSchema, type ExamOutline, type HintLadder } from '@/lib/phase2-schemas';
 import { POST } from '@/app/api/hints/route';
 
 function makeAuthRequest(body: unknown): Request {
@@ -119,5 +119,62 @@ describe('POST /api/hints', () => {
     const json = (await res.json()) as HintLadder;
     expect(json).toEqual(mockLadder);
     expect(spy).toHaveBeenCalledOnce();
+  });
+
+  it('extracts full multi-question exam outline when action is "extract"', async () => {
+    process.env.ACCESS_CODE = 'secret';
+    const mockOutline: ExamOutline = {
+      examTitle: 'ĐỀ THI CUỐI HỌC KỲ I - TOÁN 11',
+      questions: Array.from({ length: 14 }, (_, i) => ({
+        number: `Câu ${i + 1}`,
+        statement: `Tóm tắt ngắn câu ${i + 1}`,
+      })),
+    };
+
+    const spy = vi
+      .spyOn(geminiJsonModule, 'runGeminiJsonTool')
+      .mockResolvedValue({ ok: true, data: mockOutline });
+
+    const res = await POST(
+      makeAuthRequest({
+        ...validBaseBody,
+        action: 'extract',
+      }),
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as ExamOutline;
+    expect(json.questions).toHaveLength(14);
+    expect(json.questions[13].number).toBe('Câu 14');
+    expect(spy).toHaveBeenCalledOnce();
+    expect(spy.mock.calls[0][0].schema).toBe(ExamOutlineSchema);
+  });
+
+  it('forwards targetQuestion into the prompt when loading hints for a specific question', async () => {
+    process.env.ACCESS_CODE = 'secret';
+    const mockLadder: HintLadder = {
+      problemSummary: 'Tính giới hạn câu 7',
+      hints: [
+        { level: 1, title: 'Bước 1', hint: 'Nhận dạng dạng vô định' },
+        { level: 2, title: 'Bước 2', hint: 'Phân tích tử và mẫu' },
+      ],
+      finalSolution: {
+        answer: '$3$',
+        steps: ['Rút gọn $(x-1)$'],
+      },
+    };
+
+    const spy = vi
+      .spyOn(geminiJsonModule, 'runGeminiJsonTool')
+      .mockResolvedValue({ ok: true, data: mockLadder });
+
+    const res = await POST(
+      makeAuthRequest({
+        ...validBaseBody,
+        targetQuestion: 'Câu 7',
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(spy).toHaveBeenCalledOnce();
+    expect(spy.mock.calls[0][0].userPrompt).toContain('Câu 7');
   });
 });
