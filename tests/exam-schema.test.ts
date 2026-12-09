@@ -16,11 +16,27 @@ describe('exam-schema & gemini helpers', () => {
         type,
         summary: 'Tính giới hạn',
         answer: 'A',
+        guidingQuestions: ['Thay $x = 1$ vào mẫu số ta được gì?', '  '],
         steps: ['Bước 1: thay số'],
         teachingTip: 'Mẹo nhớ nhanh',
       });
       expect(parsed.success).toBe(true);
+      if (parsed.success) {
+        expect(parsed.data.guidingQuestions).toEqual([
+          'Thay $x = 1$ vào mẫu số ta được gì?',
+        ]);
+      }
     }
+  });
+
+  it('includes guidingQuestions instruction in buildExamSolverPrompt', () => {
+    const { systemInstruction } = buildExamSolverPrompt({
+      grade: '11',
+      studentLevel: 'very_weak',
+      detailLevel: 'detailed',
+      includeFormulaSheet: true,
+    });
+    expect(systemInstruction).toContain('guidingQuestions');
   });
 
   it('validates SolveOptionsSchema and StreamEventSchema variants', () => {

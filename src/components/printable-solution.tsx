@@ -104,6 +104,21 @@ export function PrintableSolution({
                 </p>
               ) : null}
 
+              {q.guidingQuestions && q.guidingQuestions.length > 0 ? (
+                <div className="mt-2 rounded border border-amber-300 bg-amber-50/80 px-3 py-1.5 text-xs leading-relaxed text-slate-900">
+                  <p className="font-bold text-amber-900">
+                    Câu hỏi gợi mở (gợi ý hướng làm cho HS):
+                  </p>
+                  <ul className="mt-0.5 list-disc space-y-0.5 pl-4 text-slate-800">
+                    {q.guidingQuestions.map((gq, gIdx) => (
+                      <li key={gIdx}>
+                        <MathText text={gq} />
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+
               {q.steps.length > 0 ? (
                 <ol className="mt-2 space-y-1 border-l-2 border-blue-400 pl-3 text-xs leading-relaxed text-blue-800">
                   {q.steps.map((step, sIdx) => (

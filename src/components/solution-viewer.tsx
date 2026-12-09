@@ -8,6 +8,7 @@ import {
   Check,
   Edit3,
   FileCheck2,
+  HelpCircle,
   Info,
   Lightbulb,
   Printer,
@@ -54,6 +55,9 @@ interface QuestionCardProps {
 function QuestionCard({ question, onSave }: QuestionCardProps) {
   const [editing, setEditing] = useState(false);
   const [answer, setAnswer] = useState(question.answer);
+  const [guidingText, setGuidingText] = useState(
+    (question.guidingQuestions ?? []).join('\n'),
+  );
   const [stepsText, setStepsText] = useState(question.steps.join('\n'));
   const [teachingTip, setTeachingTip] = useState(question.teachingTip);
   const [commonMistake, setCommonMistake] = useState(
@@ -63,6 +67,7 @@ function QuestionCard({ question, onSave }: QuestionCardProps) {
 
   const startEdit = () => {
     setAnswer(question.answer);
+    setGuidingText((question.guidingQuestions ?? []).join('\n'));
     setStepsText(question.steps.join('\n'));
     setTeachingTip(question.teachingTip);
     setCommonMistake(question.commonMistake ?? '');
@@ -75,10 +80,15 @@ function QuestionCard({ question, onSave }: QuestionCardProps) {
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line.length > 0);
+    const cleanedGuiding = guidingText
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
 
     onSave({
       ...question,
       answer: answer.trim(),
+      guidingQuestions: cleanedGuiding.length > 0 ? cleanedGuiding : undefined,
       steps: cleanedSteps,
       teachingTip: teachingTip.trim(),
       commonMistake: commonMistake.trim() || undefined,
@@ -146,6 +156,19 @@ function QuestionCard({ question, onSave }: QuestionCardProps) {
 
           <div>
             <label className="block text-xs font-medium text-foreground">
+              Câu hỏi gợi mở cho học sinh (mỗi câu một dòng)
+            </label>
+            <textarea
+              rows={3}
+              value={guidingText}
+              onChange={(event) => setGuidingText(event.target.value)}
+              placeholder="Ví dụ: Đề bài cho biết những dữ kiện nào? Ta cần áp dụng công thức nào trước?"
+              className="mt-1 w-full rounded-lg border border-border bg-bg px-3 py-2 text-sm leading-relaxed text-foreground focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-foreground">
               Các bước giải (mỗi bước một dòng, hỗ trợ LaTeX $...$)
             </label>
             <textarea
@@ -201,6 +224,23 @@ function QuestionCard({ question, onSave }: QuestionCardProps) {
             <span>Đáp án:</span>
             <MathText text={question.answer} />
           </div>
+
+          {/* Guiding questions callout */}
+          {question.guidingQuestions && question.guidingQuestions.length > 0 ? (
+            <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3.5 text-sm leading-relaxed text-foreground dark:border-amber-900/50 dark:bg-amber-950/25">
+              <div className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300">
+                <HelpCircle className="h-4 w-4 shrink-0" aria-hidden />
+                <span>Câu hỏi gợi mở (gợi ý hướng làm cho HS)</span>
+              </div>
+              <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-foreground">
+                {question.guidingQuestions.map((gq, gIdx) => (
+                  <li key={gIdx}>
+                    <MathText text={gq} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           {/* Blue ink step-by-step solution */}
           {question.steps.length > 0 ? (

@@ -28,6 +28,14 @@ export const QuestionSolutionSchema = z.object({
   summary: z.string(),
   answer: z.string(),
   steps: z.array(z.string()),
+  guidingQuestions: z
+    .array(z.string())
+    .nullish()
+    .transform((v) => {
+      if (!v) return undefined;
+      const cleaned = v.map((s) => s.trim()).filter(Boolean);
+      return cleaned.length > 0 ? cleaned : undefined;
+    }),
   teachingTip: z.string(),
   commonMistake: z
     .string()
