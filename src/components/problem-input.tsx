@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import {
+  Camera,
   FileText,
   Image as ImageIcon,
   Loader2,
@@ -81,6 +82,7 @@ export function ProblemInput({
   children,
 }: ProblemInputProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const [problemText, setProblemText] = useState('');
   const [files, setFiles] = useState<File[]>([]);
   const [grade, setGrade] = useState<GradeOption>(defaultGrade);
@@ -270,6 +272,37 @@ export function ProblemInput({
         <p className="mt-1 text-xs text-muted">
           Hỗ trợ 1 tệp PDF (tối đa 3 MB) hoặc tối đa 10 ảnh (JPG, PNG, WEBP)
         </p>
+      </div>
+
+      {/* Direct mobile rear-camera capture */}
+      <div className="mt-2.5 flex items-center gap-2">
+        <input
+          ref={cameraInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          capture="environment"
+          disabled={isBusy}
+          className="sr-only"
+          onChange={(event) => {
+            if (event.target.files) {
+              handleIncomingFiles(event.target.files);
+            }
+            event.target.value = '';
+          }}
+        />
+        <button
+          type="button"
+          disabled={isBusy}
+          onClick={() => cameraInputRef.current?.click()}
+          className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-accent-border bg-accent-soft px-3.5 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft/80 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <Camera className="h-4 w-4 shrink-0" aria-hidden />
+          {files.length > 0 && files.every((f) => f.type !== 'application/pdf')
+            ? `Chụp thêm ảnh (${files.length}/10)`
+            : requireFiles
+              ? 'Chụp ảnh bài làm trực tiếp bằng camera'
+              : 'Chụp ảnh đề trực tiếp bằng camera'}
+        </button>
       </div>
 
       {/* Inline validation error */}
