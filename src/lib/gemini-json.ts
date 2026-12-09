@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import {
   classifyGeminiError,
   getGeminiClient,
+  isTransientUnavailableError,
   resolveModelName,
   type ModelChoice,
 } from '@/lib/gemini';
@@ -51,8 +52,8 @@ export async function runGeminiJsonTool<T>(params: {
     },
   }));
 
-  try {
-    const response = await ai.models.generateContent({
+  const callOnce = () =>
+    ai.models.generateContent({
       model: resolveModelName(params.modelChoice),
       contents: [...inlineDataParts, { text: params.userPrompt }],
       config: {
@@ -62,6 +63,20 @@ export async function runGeminiJsonTool<T>(params: {
         abortSignal: params.signal,
       },
     });
+
+  try {
+    let response;
+    try {
+      response = await callOnce();
+    } catch (firstErr) {
+      if (!isTransientUnavailableError(firstErr) || params.signal?.aborted) {
+        throw firstErr;
+      }
+      // Retry once after brief backoff for transient Gemini 503 spikes.
+      await new Promise((r) => setTimeout(r, 1500));
+      if (params.signal?.aborted) throw firstErr;
+      response = await callOnce();
+    }
 
     const parsed = parseGeminiJson(response.text ?? '', params.schema);
     if (!parsed.ok) {

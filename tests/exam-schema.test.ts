@@ -161,6 +161,14 @@ describe('exam-schema & gemini helpers', () => {
 
     const rServer = classifyGeminiError(new Error('Network failure'));
     expect(rServer.code).toBe('SERVER_ERROR');
+
+    const r503 = classifyGeminiError({ status: 503, message: 'ServiceUnavailable' });
+    expect(r503.code).toBe('RATE_LIMITED');
+    expect(r503.message).toContain('503');
+
+    const r404 = classifyGeminiError({ status: 404, message: 'models/foo is not found' });
+    expect(r404.code).toBe('SERVER_ERROR');
+    expect(r404.message).toContain('404');
   });
 
   it('throws clear error when GEMINI_API_KEY is missing', () => {
