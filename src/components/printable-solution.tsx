@@ -12,16 +12,9 @@ export interface PrintableSolutionProps {
   previewImages: string[];
 }
 
-const LEVEL_LABELS: Record<string, string> = {
-  very_weak: 'Học sinh rất yếu',
-  average: 'Học sinh trung bình',
-  good: 'Học sinh khá',
-};
-
 export function PrintableSolution({
   title,
   grade,
-  studentLevel,
   questions,
   formulas,
   previewImages,
@@ -31,7 +24,6 @@ export function PrintableSolution({
   }
 
   const gradeLabel = grade === 'THCS' ? 'THCS' : `Lớp ${grade}`;
-  const levelLabel = LEVEL_LABELS[studentLevel] ?? studentLevel;
 
   return (
     <div className="print-only bg-white text-black">
@@ -70,12 +62,8 @@ export function PrintableSolution({
           </h1>
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700">
             <span>Khối: {gradeLabel}</span>
-            <span>Đối tượng: {levelLabel}</span>
             <span>Số câu: {questions.length}</span>
           </div>
-          <p className="mt-1.5 text-[11px] italic text-slate-600">
-            Bản nháp tự động — vui lòng kiểm tra lại trước khi phát cho học sinh.
-          </p>
         </header>
 
         <div className="space-y-4">
