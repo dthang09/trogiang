@@ -134,9 +134,37 @@ function stripJsonCodeFence(rawText: string): string {
   return trimmed;
 }
 
+function repairInvalidJsonEscapes(text: string): string {
+  // Repair lone LaTeX backslashes (e.g. \sqrt, \lim, \vec, \cdot) that break JSON.parse.
+  return text.replace(/\\(?!["\\/bfnrtu])/g, '\\\\');
+}
+
+function tryParseJsonLoose(cleaned: string): { ok: true; value: unknown } | { ok: false } {
+  const candidates = [cleaned];
+  const firstBrace = cleaned.indexOf('{');
+  const lastBrace = cleaned.lastIndexOf('}');
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    const sliced = cleaned.slice(firstBrace, lastBrace + 1);
+    if (sliced !== cleaned) candidates.push(sliced);
+  }
+
+  for (const candidate of candidates) {
+    try {
+      return { ok: true, value: JSON.parse(candidate) };
+    } catch {
+      try {
+        return { ok: true, value: JSON.parse(repairInvalidJsonEscapes(candidate)) };
+      } catch {
+        // try next candidate
+      }
+    }
+  }
+  return { ok: false };
+}
+
 /**
- * Strips optional Markdown JSON code fences, parses JSON, and validates against
- * the given Zod schema.
+ * Strips optional Markdown JSON code fences, parses JSON (with recovery for
+ * unescaped LaTeX backslashes), and validates against the given Zod schema.
  */
 export function parseGeminiJson<T>(
   rawText: string,
@@ -144,24 +172,22 @@ export function parseGeminiJson<T>(
 ): { ok: true; data: T } | { ok: false; error: string } {
   const cleaned = stripJsonCodeFence(rawText);
   if (!cleaned) {
-    return { ok: false, error: 'AI trả về phản hồi rỗng.' };
+    return { ok: false, error: 'Hệ thống trả về phản hồi rỗng. Vui lòng thử lại.' };
   }
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(cleaned);
-  } catch {
+  const parsedResult = tryParseJsonLoose(cleaned);
+  if (!parsedResult.ok) {
     return {
       ok: false,
-      error: 'AI trả về dữ liệu không đúng định dạng JSON hợp lệ.',
+      error: 'Dữ liệu phản hồi chưa đúng định dạng chuẩn. Vui lòng bấm thử lại.',
     };
   }
 
-  const validated = schema.safeParse(parsed);
+  const validated = schema.safeParse(parsedResult.value);
   if (!validated.success) {
     return {
       ok: false,
-      error: 'Cấu trúc JSON từ AI không khớp với mẫu yêu cầu.',
+      error: 'Cấu trúc phản hồi chưa khớp mẫu yêu cầu. Vui lòng thử lại.',
     };
   }
 

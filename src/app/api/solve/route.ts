@@ -119,7 +119,7 @@ export async function POST(req: Request): Promise<Response> {
                 event: 'error',
                 code: 'INVALID_OUTPUT',
                 message:
-                  'AI không trả về câu lời giải nào hợp lệ. Vui lòng thử lại hoặc đổi model.',
+                  'Không nhận được câu lời giải nào hợp lệ. Vui lòng thử lại hoặc đổi chế độ xử lý.',
               });
             } else {
               emit({

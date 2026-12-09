@@ -80,7 +80,12 @@ export async function runGeminiJsonTool<T>(params: {
       response = await callOnce();
     }
 
-    const parsed = parseGeminiJson(response.text ?? '', params.schema);
+    let parsed = parseGeminiJson(response.text ?? '', params.schema);
+    if (!parsed.ok && !params.signal?.aborted) {
+      // Retry once if the model returned malformed or truncated JSON.
+      const retryResponse = await callOnce();
+      parsed = parseGeminiJson(retryResponse.text ?? '', params.schema);
+    }
     if (!parsed.ok) {
       return {
         ok: false,

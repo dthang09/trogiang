@@ -134,12 +134,32 @@ describe('phase2-schemas: parseGeminiJson & Zod schemas', () => {
     }
   });
 
-  it('returns { ok: false } on invalid JSON or schema mismatch', () => {
-    expect(parseGeminiJson('', HintLadderSchema).ok).toBe(false);
-    expect(parseGeminiJson('{not valid json', HintLadderSchema).ok).toBe(false);
-    expect(
-      parseGeminiJson(JSON.stringify({ problemSummary: 'Thiếu hints' }), HintLadderSchema).ok,
-    ).toBe(false);
+  it('returns { ok: false } on invalid JSON or schema mismatch without mentioning AI', () => {
+    const empty = parseGeminiJson('', HintLadderSchema);
+    const bad = parseGeminiJson('{not valid json', HintLadderSchema);
+    const mismatch = parseGeminiJson(JSON.stringify({ problemSummary: 'Thiếu hints' }), HintLadderSchema);
+
+    for (const r of [empty, bad, mismatch]) {
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.error).not.toMatch(/\bAI\b/i);
+    }
+  });
+
+  it('recovers JSON containing unescaped LaTeX backslashes like \\sqrt and \\lim', () => {
+    const rawWithLatexEscapes = `{
+      "problemSummary": "Tính $\\lim_{x \\to 1} \\sqrt{x^2 + 3}$",
+      "hints": [
+        { "level": 1, "title": "Bước 1", "hint": "Thay $x = 1$ vào $\\sqrt{x^2 + 3}$." },
+        { "level": 2, "title": "Bước 2", "hint": "Tính $\\vec{AB} \\cdot \\vec{AC}$." }
+      ],
+      "finalSolution": { "answer": "$2$", "steps": ["Thay trực tiếp: $\\sqrt{1+3} = 2$."] }
+    }`.replace(/\\\\/g, '\\');
+
+    const res = parseGeminiJson(rawWithLatexEscapes, HintLadderSchema);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.data.hints).toHaveLength(2);
+    }
   });
 });
 
