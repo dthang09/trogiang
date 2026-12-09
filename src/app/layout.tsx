@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Be_Vietnam_Pro } from 'next/font/google';
 import 'katex/dist/katex.min.css';
 import './globals.css';
+import { AccessGate } from '@/components/access-gate';
 
 const beVietnamPro = Be_Vietnam_Pro({
   subsets: ['latin', 'vietnamese'],
@@ -24,7 +25,7 @@ export default function RootLayout({
   return (
     <html lang="vi" className={beVietnamPro.variable}>
       <body className="min-h-screen bg-bg font-sans text-foreground antialiased">
-        {children}
+        <AccessGate>{children}</AccessGate>
       </body>
     </html>
   );
