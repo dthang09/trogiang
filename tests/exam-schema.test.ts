@@ -80,6 +80,29 @@ describe('exam-schema & gemini helpers', () => {
     expect(res.remainder).toBe(partialTail);
   });
 
+  it('repairs unescaped single-backslash LaTeX in NDJSON without dropping questions or corrupting \\frac/\\bar/\\neq', () => {
+    const q1 =
+      '{"event":"question","data":{"number":"Câu 1","type":"mcq","summary":"Tính $\\lim_{x \\to 0} \\frac{\\sin x}{\\sqrt{x+1}}$","answer":"$1$","steps":["Dùng $\\lim_{x \\to 0} \\frac{\\sin x}{x} = 1$"],"teachingTip":"Nhớ công thức giới hạn lượng giác"}}';
+    const q7 =
+      '{"event":"question","data":{"number":"Câu 7","type":"true_false","summary":"Khảo sát chiều cao cây keo","answer":"a:Đ, b:S, c:S, d:Đ","steps":["c) Tính trung bình: $\\bar{x} = \\frac{12.5(15)}{100} = 20.5 \\neq 22$ (Sai)."],"teachingTip":"Dùng giá trị đại diện"}}';
+
+    // Simulate single-backslash LaTeX output from LLM
+    const rawStream = `${q1.replace(/\\\\/g, '\\')}\n${q7.replace(/\\\\/g, '\\')}\n`;
+    const res = parseNdjsonLines(rawStream);
+
+    expect(res.invalidLines).toBe(0);
+    expect(res.events).toHaveLength(2);
+    if (res.events[0]?.event === 'question') {
+      expect(res.events[0].data.summary).toContain('\\lim_{x \\to 0}');
+      expect(res.events[0].data.summary).toContain('\\frac{\\sin x}{\\sqrt{x+1}}');
+    }
+    if (res.events[1]?.event === 'question') {
+      expect(res.events[1].data.steps[0]).toContain('\\bar{x}');
+      expect(res.events[1].data.steps[0]).toContain('\\frac{12.5(15)}{100}');
+      expect(res.events[1].data.steps[0]).toContain('\\neq 22');
+    }
+  });
+
   it('accepts null for optional fields and normalizes them to undefined', () => {
     const parsedQ = QuestionSolutionSchema.safeParse({
       number: 'Câu 2',

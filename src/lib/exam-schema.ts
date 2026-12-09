@@ -102,6 +102,23 @@ export interface ParsedNdjsonResult {
 }
 
 /**
+ * Repairs unescaped single-backslash LaTeX commands inside raw JSON text before
+ * `JSON.parse`: preserves already-escaped `\\`, `\"`, `\/`, `\uXXXX` while
+ * escaping lone LaTeX backslashes (`\lim`, `\sqrt`, `\sin`, `\frac`, `\bar`,
+ * `\neq`, `\to`, `\right`, etc.) that would otherwise throw SyntaxError or
+ * silently corrupt into control characters (`\f`, `\b`, `\n`, `\t`, `\r`).
+ */
+export function repairLatexJsonEscapes(rawJson: string): string {
+  return rawJson.replace(
+    /\\(\\|"|\/|u[0-9a-fA-F]{4})|\\([bf]|r(?=[a-zA-Z])|n(?=(?:eq|e|abla|u|otin|ot|i|parallel|atural)\b)|t(?=(?:o|an|anh|imes|ext|extstyle|heta|au|riangle|op|ilde|herefore|frac)\b)|[^"\\/bfnrtu])/g,
+    (match, validEsc: string | undefined, latexChar: string | undefined) => {
+      if (validEsc !== undefined) return match;
+      return `\\\\${latexChar}`;
+    },
+  );
+}
+
+/**
  * Parses complete NDJSON lines from a streaming text buffer while keeping any
  * incomplete trailing line in `remainder` and counting invalid lines.
  */
@@ -122,7 +139,7 @@ export function parseNdjsonLines(buffer: string): ParsedNdjsonResult {
     }
 
     try {
-      const parsed: unknown = JSON.parse(trimmed);
+      const parsed: unknown = JSON.parse(repairLatexJsonEscapes(trimmed));
       const validated = StreamEventSchema.safeParse(parsed);
       if (validated.success) {
         events.push(validated.data);

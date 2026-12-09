@@ -42,6 +42,7 @@ export function buildExamSolverPrompt(opts: SolveOptions): {
     '',
     'ĐỊNH DẠNG ĐẦU RA NDJSON NGHIÊM NGẶT:',
     '- CHỈ xuất định dạng NDJSON (mỗi dòng là ĐÚNG MỘT JSON object hợp lệ). Không dùng markdown code fence (```), không viết lời dẫn hoặc văn bản ngoài JSON.',
+    '- QUAN TRỌNG VỀ ESCAPE JSON: Mọi lệnh LaTeX trong chuỗi JSON PHẢI viết 2 dấu gạch chéo ngược (ví dụ: "\\\\frac{1}{2}", "\\\\bar{x}", "\\\\neq", "\\\\lim", "\\\\sqrt{x}", "\\\\sin x"). Không bỏ sót bất kỳ câu nào trong đề.',
     '- Dòng đầu tiên: {"event":"meta","title":"<tên đề hoặc chủ đề ngắn>","totalEstimated":<số câu ước lượng>}',
     '- Tiếp theo, mỗi câu một dòng theo đúng thứ tự đề:',
     '  {"event":"question","data":{"number":"Câu 1","section":"<tên phần nếu có>","type":"mcq|true_false|short_answer|essay","summary":"<tóm tắt yêu cầu câu>","answer":"<đáp án chốt>","guidingQuestions":["<câu hỏi gợi mở 1 giúp HS nhận dạng/bắt đầu>","<câu hỏi gợi mở 2 dẫn tới bước biến đổi chính>"],"steps":["Bước 1: ...","Bước 2: ..."],"teachingTip":"<gợi ý giảng dễ hiểu>","commonMistake":"<lỗi hay gặp nếu có>","casioTip":"<mẹo Casio fx-580VN X nếu hữu ích>"}}',

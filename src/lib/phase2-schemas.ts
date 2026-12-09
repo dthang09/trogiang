@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { UploadFile } from '@/lib/client-files';
+import { repairLatexJsonEscapes } from '@/lib/exam-schema';
 import { validateSolveRequest } from '@/lib/solve-validation';
 
 const nullableString = () =>
@@ -134,11 +135,6 @@ function stripJsonCodeFence(rawText: string): string {
   return trimmed;
 }
 
-function repairInvalidJsonEscapes(text: string): string {
-  // Repair lone LaTeX backslashes (e.g. \sqrt, \lim, \vec, \cdot) that break JSON.parse.
-  return text.replace(/\\(?!["\\/bfnrtu])/g, '\\\\');
-}
-
 function tryParseJsonLoose(cleaned: string): { ok: true; value: unknown } | { ok: false } {
   const candidates = [cleaned];
   const firstBrace = cleaned.indexOf('{');
@@ -150,10 +146,10 @@ function tryParseJsonLoose(cleaned: string): { ok: true; value: unknown } | { ok
 
   for (const candidate of candidates) {
     try {
-      return { ok: true, value: JSON.parse(candidate) };
+      return { ok: true, value: JSON.parse(repairLatexJsonEscapes(candidate)) };
     } catch {
       try {
-        return { ok: true, value: JSON.parse(repairInvalidJsonEscapes(candidate)) };
+        return { ok: true, value: JSON.parse(candidate) };
       } catch {
         // try next candidate
       }
