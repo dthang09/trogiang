@@ -1,0 +1,76 @@
+name: Render HyperFrames Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: 'Unique render job ID'
+        required: true
+        type: string
+      script_base64:
+        description: 'UTF-8 base64 encoded VideoScript JSON'
+        required: true
+        type: string
+      voice:
+        description: 'TTS voice gender'
+        required: true
+        type: choice
+        default: 'female'
+        options:
+          - female
+          - male
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate job_id
+        env:
+          JOB_ID: ${{ github.event.inputs.job_id }}
+        run: |
+          if [[ ! "$JOB_ID" =~ ^[a-zA-Z0-9_-]{4,64}$ ]]; then
+            echo "Invalid job_id: must match ^[a-zA-Z0-9_-]{4,64}$" >&2
+            exit 1
+          fi
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install FFmpeg and edge-tts
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          python3 -m pip install --quiet edge-tts || python3 -m pip install --quiet --break-system-packages edge-tts || true
+
+      - name: Build HyperFrames composition
+        env:
+          SCRIPT_BASE64: ${{ github.event.inputs.script_base64 }}
+          VOICE: ${{ github.event.inputs.voice }}
+        run: |
+          node scripts/build-hyperframes-composition.mjs \
+            --script-base64 "$SCRIPT_BASE64" \
+            --voice "$VOICE" \
+            --out-dir ./hf-build
+
+      - name: Ensure HyperFrames browser and render video
+        env:
+          JOB_ID: ${{ github.event.inputs.job_id }}
+        run: |
+          npx --yes hyperframes browser ensure
+          cd hf-build && npx --yes hyperframes render --quality delivery -o "../video-${JOB_ID}.mp4"
+
+      - name: Upload rendered video to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: ${{ github.event.inputs.job_id }}
+        run: |
+          gh release view renders || gh release create renders --title "Rendered Videos" --notes "Auto-rendered HyperFrames videos"
+          gh release upload renders "video-${JOB_ID}.mp4" --clobber
