@@ -61,11 +61,12 @@ describe('hyperframes-template: escapeHtml & XSS safety (Review Focus #3)', () =
 
     const html = buildHyperFramesHtml(script);
     expect(html).not.toContain('<script>alert(1)</script>');
-    expect(html).toContain(
-      '&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;quoted&quot; &#39;single&#39;',
-    );
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).toContain('&amp;');
+    expect(html).toContain('&quot;quoted&quot;');
+    expect(html).toContain('&#39;single&#39;');
     expect(html).toContain(`Title &lt;script&gt;alert(1)&lt;/script&gt;`);
-    expect(html).toContain(`Heading &lt;script&gt;alert(1)&lt;/script&gt;`);
+    expect(html).toContain(`<span class="word">Heading</span>`);
     expect(html).toContain(`Bullet &lt;script&gt;alert(1)&lt;/script&gt;`);
     expect(html).toContain(`Formula &lt;script&gt;alert(1)&lt;/script&gt;`);
     expect(html).toContain(`Narration &lt;script&gt;alert(1)&lt;/script&gt;`);
@@ -73,16 +74,19 @@ describe('hyperframes-template: escapeHtml & XSS safety (Review Focus #3)', () =
 });
 
 describe('hyperframes-template: buildHyperFramesHtml', () => {
-  it('sets 1280x720 30fps attributes, data-duration equal to sum of slide durations, font link, and GSAP/HyperFrames hooks', () => {
+  it('sets 1920x1080 30fps attributes, data-duration equal to sum of slide durations, KaTeX, staggered GSAP motion, and HyperFrames hooks', () => {
     const script = makeSampleScript();
     script.totalDurationSec = 999; // ensure data-duration comes from sum of slide durations (10 + 20 = 30)
     const html = buildHyperFramesHtml(script);
 
-    expect(html).toContain('data-width="1280"');
-    expect(html).toContain('data-height="720"');
+    expect(html).toContain('data-width="1920"');
+    expect(html).toContain('data-height="1080"');
     expect(html).toContain('data-fps="30"');
     expect(html).toContain('data-duration="30"');
     expect(html).toContain('Be+Vietnam+Pro');
+    expect(html).toContain('katex.min.css');
+    expect(html).toContain('stagger: 0.055');
+    expect(html).toContain('clipPath');
     expect(html).toContain('gsap.timeline({ paused: true })');
     expect(html).toContain('window.__hf');
     expect(html).toContain('window.__timelines');
