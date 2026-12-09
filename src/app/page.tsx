@@ -28,11 +28,11 @@ const TOOL_CARDS: ToolCard[] = [
     icon: FileText,
   },
   {
-    id: 'video-giang-bai',
+    id: 'video',
     title: 'Video giảng bài',
     description:
       'Chuyển lời giải từng câu thành kịch bản trình chiếu và video minh họa trực quan cho học sinh.',
-    badge: 'Đợt 3',
+    href: '/video',
     icon: Video,
   },
   {

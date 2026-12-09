@@ -16,7 +16,13 @@ import {
 
 export interface AppShellProps {
   children: React.ReactNode;
-  activeTool: 'home' | 'giai-de' | 'goi-y' | 'luyen-tap' | 'phan-tich-loi';
+  activeTool:
+    | 'home'
+    | 'giai-de'
+    | 'video'
+    | 'goi-y'
+    | 'luyen-tap'
+    | 'phan-tich-loi';
 }
 
 interface NavTool {
@@ -35,9 +41,9 @@ const SIDEBAR_TOOLS: NavTool[] = [
     icon: FileText,
   },
   {
-    id: 'video-giang-bai',
+    id: 'video',
     label: 'Video giảng bài',
-    badge: 'Đợt 3',
+    href: '/video',
     icon: Video,
   },
   {
@@ -176,8 +182,10 @@ export function AppShell({ children, activeTool }: AppShellProps) {
       </div>
 
       <div className="border-t border-border px-3 pt-4 text-xs text-muted">
-        <p className="font-medium text-foreground">Phiên bản Đợt 2</p>
-        <p className="mt-0.5">Giải đề, gợi ý, luyện tập &amp; sửa lỗi HS</p>
+        <p className="font-medium text-foreground">Phiên bản Đợt 3</p>
+        <p className="mt-0.5">
+          Giải đề, video, gợi ý, luyện tập &amp; sửa lỗi HS
+        </p>
       </div>
     </div>
   );
